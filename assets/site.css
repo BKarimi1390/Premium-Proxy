@@ -228,3 +228,6 @@ h2{font-size:19px}.stat>div>span{font-size:10px}
 [dir=ltr] .connect .btn{font-size:13px;padding:0 10px;gap:6px}
 }
 @media(max-width:550px){#refresh:disabled span{display:none}}
+.status.working{background:var(--soft);color:var(--blue)}
+.status.working i{background:var(--blue);box-shadow:0 0 0 4px #1473ff1c}
+#sync-note{margin-top:12px;color:var(--sub);font-size:14px}

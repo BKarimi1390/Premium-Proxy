@@ -17,7 +17,7 @@ function notify(msg) {
 }
 function tick() {
   const stamp=Number($('updated').dataset.time);
-  if (!stamp) return;
+  if (!stamp) { $('updated').textContent='—'; return; }
   const seconds=Math.max(0,Date.now()/1000-stamp);
   const [unit,n]=seconds<60?['second',1]:seconds<3600?['minute',60]:seconds<86400?['hour',3600]:['day',86400];
   const rtf=new Intl.RelativeTimeFormat(lang,{numeric:'auto',style:'short'});
@@ -71,8 +71,8 @@ function widgets(){
   for(const el of [$('country'),$('sort')]) el.previousElementSibling.previousElementSibling.textContent=el.selectedOptions[0].textContent;
 }
 function updateStats(data){
-  $('status').classList.remove('off');
-  $('status').querySelector('span').textContent=t.online;
+  cards.dataset.size=data.count;
+  if(!running) showState(data.sync);
   $('total').textContent=format(data.count);
   $('nations').textContent=format(data.countries);
   $('updated').dataset.time=data.last_update;
@@ -85,7 +85,7 @@ function updateStats(data){
     unit.textContent='ms';
     $('ping').replaceChildren(format(data.best.ping)+' ',unit);
   }
-  if(Number(cards.dataset.version)!==data.last_update){
+  if(!data.last_update || Number(cards.dataset.version)!==data.last_update){
     const select=$('country'),value=select.value;
     select.replaceChildren(new Option(t.country,''));
     for(const [cc,label] of Object.entries(data.regions))select.add(new Option(label,cc));
@@ -105,12 +105,13 @@ function filterURL(){
 let lastState;
 const state=()=>[platform,onlySaved,$('country').value,$('sort').value];
 lastState=state();
-async function load(append=false){
+async function load(append=false, preserve=false){
   request?.abort();
   const controller=request=new AbortController();
   const params=new URLSearchParams({locale:lang,platform,country:$('country').value,sort:$('sort').value});
   if(onlySaved)params.set('ids',[...saved].join(','));
   if(append)params.set('offset',cards.dataset.next);
+  else if(preserve)params.set('limit',Math.min(120,cards.children.length));
   $('more').disabled=true;
   cards.setAttribute('aria-busy','true');
   widgets();
@@ -171,40 +172,113 @@ $('saved').onclick=()=>{
   $('list').scrollIntoView();
 };
 $('reset').onclick=()=>reset(false);
-async function refresh(){
-  const button=$('refresh'),label=button.querySelector('span');
-  if(button.disabled)return;
-  button.disabled=true;
-  let msg=t.refreshed;
-  try{
-    let status;
-    do{
-      const res=await fetch('update.php',{method:'POST',headers:{'X-Catalog-Refresh':'1'},signal:AbortSignal.timeout(30000)});
-      status=(await res.json()).status;
-      if(!res.ok)throw Error('Sync failed');
-      if(status==='partial'){
-        label.textContent=t.syncing;
-        await new Promise(resolve=>setTimeout(resolve,300));
-      }
-    }while(status==='partial'&&!document.hidden);
-    if(status==='busy'||status==='partial')msg=t.busy;
-    if(status==='limited')msg=t.limited;
-  }catch{msg=t.old}
-  label.textContent=t.refresh;
-  if(await load() || msg!==t.refreshed) notify(msg);
-  button.disabled=false;
+// The server owns the clock, checkpoint and lock. Tabs can leave or join a sync.
+let running=false, nextTimer, checking=false;
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function plan(seconds=60){
+  clearTimeout(nextTimer);
+  nextTimer=setTimeout(checkSource,Math.max(3,Math.min(seconds,60))*1000);
 }
-$('refresh').onclick=refresh;
-
-// Pick up completed background or scheduled syncs without resetting a paged list.
-setInterval(async()=>{
-  if(document.hidden||$('refresh').disabled||cards.hasAttribute('aria-busy')||cards.children.length>12)return;
-  try {
-    const res=await fetch('api.php?stats=1');
-    const data=await res.json();
-    if(data.ok && data.last_update>Number($('updated').dataset.time))load();
-  } catch {}
-},120000);
+function showState(sync,progress=false,error=''){
+  const available=Number(cards.dataset.size)>0;
+  const status=$('status'), note=$('sync-note');
+  status.classList.toggle('off',!progress && !!(error || sync?.stale || !available));
+  status.classList.toggle('working',progress);
+  status.querySelector('span').textContent=progress?t.syncing:!available?t.offline:
+      (error || sync?.stale)?t.savedData:t.online;
+  const count=sync?.received;
+  note.textContent=error || (progress ? (count ? format(count)+' '+t.received : t.syncing) : '');
+  note.hidden=!note.textContent;
+  if(!available && error)$('empty').querySelector('p').textContent=error;
+}
+async function requestSync(url,post=false){
+  const ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(),post?30000:12000);
+  try{
+    const options={cache:'no-store',signal:ctrl.signal};
+    if(post)Object.assign(options,{method:'POST',headers:{'X-Catalog-Refresh':'1'}});
+    const response=await fetch(url,options);
+    const data=await response.json();
+    if(!response.ok && !data.sync)throw Error('Server error');
+    return data;
+  }finally{clearTimeout(timer)}
+}
+async function applyUpdate(data,manual=false){
+  const changed=Number($('updated').dataset.time)!==data.last_update ||
+                Number(cards.dataset.size)!==data.count;
+  if(data.count && (changed || manual) && !cards.hasAttribute('aria-busy')){
+    await load(false,true);
+  }
+}
+async function refresh(manual=true){
+  if(running)return;
+  running=true;
+  clearTimeout(nextTimer);
+  const button=$('refresh');
+  button.disabled=true;
+  let delay=60, state, error='', message='';
+  showState(null,true);
+  try{
+    let continuing=false;
+    while(true){
+      // Follow-up requests must not start another manual refresh after a peer finishes.
+      const mode=manual&&!continuing?'manual':'auto';
+      const data=await requestSync('update.php?mode='+mode,true);
+      state=data.sync;
+      if(!state)throw Error('Unexpected response');
+      const status=data.status;
+      if(status==='busy'||status==='partial'){
+        continuing=true;
+        showState(state,true);
+        if(data.count && !Number(cards.dataset.size)) await applyUpdate(data);
+        if(document.hidden || !navigator.onLine){delay=5; break}
+        await pause(status==='busy'?5000:600);
+        if(document.hidden){delay=5;break}
+        continue;
+      }
+      if(status==='limited'||status==='failed'){
+        error=status==='limited'?t.limited:t.waiting;
+        delay=state.retry_after||60;
+      }else if(['cached','updated','cron_only'].includes(status)){
+        await applyUpdate(data,manual);
+        message=status==='cron_only'?t.cron:status==='cached'&&!continuing?t.cached:t.refreshed;
+      }else throw Error('Sync failed');
+      break;
+    }
+  }catch{ error=t.waiting; delay=30 }
+  finally{
+    running=false;
+    button.disabled=false;
+    showState(state,false,error);
+    if(manual && (error||message))notify(error||message);
+    plan(delay);
+  }
+}
+async function checkSource(){
+  if(running||checking||document.hidden)return;
+  if(!navigator.onLine){showState(null,false,t.waiting);plan();return}
+  checking=true;
+  try{
+    const data=await requestSync('api.php?stats=1');
+    if(running)return;
+    const sync=data.sync;
+    if(!sync)throw Error('No sync metadata');
+    await applyUpdate(data);
+    if(running)return;
+    if(sync.web_enabled && sync.next_in===0){
+      await refresh(false);
+    }else{
+      showState(sync,false,sync.retry_after?t.waiting:'');
+      plan(sync.next_in||60);
+    }
+  }catch{if(!running){showState(null,false,t.waiting);plan(30)}}
+  finally{checking=false}
+}
+$('refresh').onclick=()=>refresh(true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkSource()});
+addEventListener('online',checkSource);
+addEventListener('pageshow',event=>{if(event.persisted)checkSource()});
+checkSource();
 
 let detail;
 function renderVotes(){

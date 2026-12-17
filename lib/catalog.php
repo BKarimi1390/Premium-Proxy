@@ -5,6 +5,41 @@ const PAGE = 12;
 const DEVICES = ['android','ios','desktop'];
 const LANGS = ['fa'=>'فارسی', 'en'=>'English', 'ru'=>'Русский', 'zh'=>'中文'];
 const FILE_POOL = __DIR__.'/../data/proxies.json';
+const CHECKPOINT = __DIR__.'/../data/progress.json';
+const COOLDOWN = __DIR__.'/../data/retry.txt';
+const SYNC_INTERVAL = 600;
+const MANUAL_INTERVAL = 60;
+const RESUME_WINDOW = 1800;
+
+function pendingSync(): array {
+    $record = json_decode((string)@file_get_contents(CHECKPOINT),true);
+    if (!is_array($record) || ($record['started']??0)<time()-RESUME_WINDOW) return [];
+    return $record;
+}
+
+function waitForRetry(): int {
+    return max(0,(int)@file_get_contents(COOLDOWN)-time());
+}
+
+function syncStatus(array $stats): array {
+    $retry=waitForRetry();
+    $progress=pendingSync();
+    $stamp=(int)($stats['last_update']??0);
+    $age=max(0,time()-$stamp);
+    $cronOnly=getenv('PP_CRON_ONLY')==='1';
+    return [
+        'source'=>'ProxyBolt',
+        'web_enabled'=>!$cronOnly,
+        'interval'=>SYNC_INTERVAL,
+        'retry_after'=>$retry,
+        'received'=>count($progress['items']??[]),
+        'in_progress'=>!empty($progress),
+        'next_in'=>max($retry,$progress ? 0 : SYNC_INTERVAL-$age),
+        'manual_in'=>max($retry,$progress ? 0 : MANUAL_INTERVAL-$age),
+        'stale'=>!$stamp || $age>=SYNC_INTERVAL*2
+    ];
+}
+
 
 function securePage(): void {
     header("Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'self'");
@@ -48,6 +83,18 @@ function masked(string $host): string {
     $parts=explode('.',rtrim($host,'.'));
     return substr($host,0,3).'•••'.(count($parts)>1 ? '.'.end($parts) : '');
 }
+// Only show the partial first import if no complete snapshot is available.
+function visibleCatalog(): array {
+    if(is_file(FILE_POOL)) {
+        try {
+            $result=catalog();
+            if($result[0]) return $result;
+        } catch(Throwable $e){ error_log('Catalog read failed: '.$e->getMessage()); }
+    }
+    $progress=pendingSync();
+    return indexCatalog(array_values($progress['items']??[]),0);
+}
+
 function catalog(): array {
     $handle = @fopen(FILE_POOL, 'rb');
     if (!$handle) throw new RuntimeException('Missing catalog');
@@ -116,7 +163,9 @@ function selection(array $index, array $names): array {
         $items=array_merge(array_values($first),array_values($items));
     }
     $offset=min(count($items),max(0,(int)filter_input(INPUT_GET,'offset',FILTER_VALIDATE_INT)));
-    $page=array_slice($items,$offset,PAGE);
+    // During a refresh, keep the same number of loaded pages where possible.
+    $limit=max(PAGE,min(120,(int)filter_input(INPUT_GET,'limit',FILTER_VALIDATE_INT)));
+    $page=array_slice($items,$offset,$limit);
     $next=$offset+count($page);
     $total=count($items);
     return compact('platform','sort','country','page','total','next') + ['done'=>$next>=$total];

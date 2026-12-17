@@ -12,16 +12,25 @@ if (!$cli) {
         exit('{"status":"method"}');
     }
 }
+$mode=$cli ? (in_array('--force',$argv,true)?'force':'auto')
+           : (($_GET['mode']??'')==='auto'?'auto':'manual');
 try {
-    if(getenv('PP_CRON_ONLY')==='1' && !$cli) $status='cached';
+    if(getenv('PP_CRON_ONLY')==='1' && !$cli) $status='cron_only';
     else {
         @set_time_limit($cli?390:28);
-        $status=syncNow($cli && in_array('--force',$argv,true));
+        $status=syncNow($mode);
     }
-    echo json_encode(['status'=>$status]).PHP_EOL;
 } catch(Throwable $e) {
     error_log('Premium Proxies: '.$e->getMessage());
     http_response_code(503);
-    echo '{"status":"failed"}'.PHP_EOL;
-    exit(1);
+    $status='failed';
 }
+clearstatcache();
+[, $stats]=visibleCatalog();
+$sync=syncStatus($stats);
+if (!$cli && $sync['retry_after']) header('Retry-After: '.$sync['retry_after']);
+echo json_encode([
+    'status'=>$status, 'last_update'=>$stats['last_update'],
+    'count'=>$stats['count'], 'sync'=>$sync
+]).PHP_EOL;
+if($status==='failed') exit(1);

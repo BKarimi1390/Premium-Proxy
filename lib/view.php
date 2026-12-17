@@ -5,13 +5,8 @@ securePage();
 $lang = choice('lang',array_keys(LANGS),choice('locale',array_keys(LANGS),'fa'));
 $t = strings($lang);
 $names = dictionaries()[$lang];
-try {
-    [$index,$stats,$countries]=catalog();
-} catch (Throwable $e) {
-    if (is_file(FILE_POOL)) error_log('Catalog unavailable: '.$e->getMessage());
-    $index=$countries=[];
-    $stats=['count'=>0,'last_update'=>0,'countries'=>0,'best'=>null];
-}
+[$index,$stats,$countries]=visibleCatalog();
+$sync=syncStatus($stats);
 $result=selection($index,$names);
 function esc($s): string {
     return htmlspecialchars((string)$s, ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');

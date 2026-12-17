@@ -9,8 +9,8 @@
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" as="font" href="assets/<?=$lang==='fa'?'fa':'en'?>.woff2" crossorigin>
 <script src="assets/theme.js"></script>
-<link rel="stylesheet" href="assets/site.css">
-<script src="assets/site.js" defer></script>
+<link rel="stylesheet" href="assets/site.css?v=15">
+<script src="assets/site.js?v=15" defer></script>
 </head>
 <body id="home" data-text="<?=esc(json_encode($t,JSON_UNESCAPED_UNICODE))?>">
 <header>
@@ -29,7 +29,7 @@
 <div class="sky">
 <section class="wrap hero">
     <div class="copy">
-        <span class="status <?=!$stats["count"]?"off":""?>" id="status"><i></i><span><?=$stats['count']?$t['online']:$t['offline']?></span></span>
+        <span class="status <?=!$stats["count"]?"off":""?>" id="status" role="status"><i></i><span><?=$stats['count']?($sync['stale']?$t['savedData']:$t['online']):$t['offline']?></span></span>
         <h1><?=$t['line1']?><br><span><?=$t['line2']?></span></h1>
         <p><?=$t['intro']?></p>
         <div class="actions">
@@ -48,8 +48,9 @@
 <section class="wrap directory" id="list">
     <div class="title">
         <h2><span id="heading"><?=$t['list']?></span> <span id="count"><?=num($result['total'])?></span></h2>
-        <button id="refresh" class="btn"><?=icon('refresh-cw')?><span><?=$t['refresh']?></span></button>
+        <button id="refresh" class="btn" aria-label="<?=$t['refresh']?>"><?=icon('refresh-cw')?><span><?=$t['refresh']?></span></button>
     </div>
+    <p id="sync-note" role="status" hidden></p>
     <div class="filters">
         <div id="devices"><?php foreach(['all'=>'layers','android'=>'android','ios'=>'apple','desktop'=>'monitor'] as $key=>$svg): ?>
         <button data-device="<?=$key?>" aria-pressed="<?=$key===$result['platform']?'true':'false'?>"><?=icon($svg)?><?=$t[$key]?></button>
@@ -61,7 +62,7 @@
         <?php endforeach ?>
         </div>
     </div>
-    <div class="grid" id="cards" data-next="<?=$result['next']?>"><?=cards($result['page'])?></div>
+    <div class="grid" id="cards" data-size="<?=$stats['count']?>" data-next="<?=$result['next']?>"><?=cards($result['page'])?></div>
     <div id="empty" <?=$result['total']?'hidden':''?>><?=icon('search')?><p><?=$stats['count']?$t['empty']:(getenv('PP_CRON_ONLY')==='1'?$t['offline']:$t['setup'])?></p><button class="btn" id="reset" <?=$stats['count']?'':'hidden'?>><?=$t['reset']?></button></div>
     <button class="btn" id="more" <?=$result['done']?'hidden':''?>><?=$t['more']?><?=icon('chevron-down')?></button>
 </section>

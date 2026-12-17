@@ -9,8 +9,13 @@ faq|سوالات متداول|FAQ|Вопросы|常见问题
 theme|تغییر پوسته|Switch theme|Сменить тему|切换主题
 saved|ذخیره‌شده‌ها|Saved|Избранное|已收藏
 save|ذخیره پروکسی|Save proxy|Сохранить прокси|收藏代理
-online|سرویس آنلاین است|Service online|Сервис доступен|服务在线
-setup|برای دریافت اولین فهرست، دکمهٔ «به‌روزرسانی» را بزنید. دریافت ممکن است چند دقیقه طول بکشد.|Tap Refresh to download the first list. This may take a few minutes.|Нажмите «Обновить», чтобы загрузить первый список. Это может занять несколько минут.|点击「刷新」获取第一份列表。此操作可能需要几分钟。
+online|فهرست به‌روز است|Catalog up to date|Список обновлён|列表已更新
+setup|دریافت خودکار فهرست شروع می‌شود. اولین پروکسی‌ها به‌زودی نمایش داده می‌شوند.|The first proxies will appear as the automatic download starts.|Первые прокси появятся после начала автоматической загрузки.|自动下载开始后将显示首批代理。
+savedData|آخرین فهرست ذخیره‌شده|Last saved list|Сохранённый список|已保存的列表
+received|پروکسی دریافت شد|proxies received|прокси получено|个代理已接收
+cached|فهرست در یک دقیقهٔ گذشته به‌روز شده است.|Updated within the last minute.|Список обновлён менее минуты назад.|列表已在一分钟内更新。
+waiting|دریافت متوقف شد. تلاش دوباره به‌صورت خودکار انجام می‌شود.|Download paused. Retrying automatically.|Загрузка приостановлена. Повторим автоматически.|下载已暂停，将自动重试。
+cron|دریافت از منبع با زمان‌بندی سرور انجام می‌شود.|Source sync is scheduled on the server.|Синхронизация запланирована на сервере.|服务器已配置定时同步。
 offline|فهرست در دسترس نیست|Catalog unavailable|Список недоступен|列表不可用
 line1|پروکسی تلگرام|Telegram proxies|Прокси Telegram|Telegram 代理
 line2|پرسرعت و رایگان|Fast and free|Быстро и бесплатно|快速且免费

@@ -37,3 +37,17 @@ try {
     $caught=false;
 } catch(RuntimeException) {$caught=true;}
 verify($caught,'Reject empty replacement');
+
+verify(!isFresh(0,'auto',1000),'An empty install starts immediately');
+verify(isFresh(990,'manual',1000),'Coalesce rapid manual requests');
+verify(!isFresh(930,'manual',1000) && isFresh(930,'auto',1000),'Manual refresh before the automatic interval');
+verify(!isFresh(400,'auto',1000),'Automatic refresh is due after ten minutes');
+verify(!isFresh(999,'force',1000),'CLI can request an immediate update');
+$progress=[];
+verify(collectPages(fn()=>throw new Exception('no network expected'),[],$progress,0)===null,'Expired request budget');
+$progress=[];
+try {
+    collectPages(fn()=>['done'=>false,'next'=>10,'html'=>$sample],[],$progress,2);
+    $caught=false;
+} catch(RuntimeException) {$caught=true;}
+verify($caught,'Reject inconsistent upstream pagination');

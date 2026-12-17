@@ -3,16 +3,14 @@ declare(strict_types=1);
 require_once __DIR__.'/catalog.php';
 
 const SOURCE='https://proxybolt.link/api/proxies';
-const SYNC_INTERVAL=300;
-const CHECKPOINT=__DIR__.'/../data/progress.json';
-const COOLDOWN=__DIR__.'/../data/retry.txt';
 const PAGE_INTERVAL=1.6;
 class SourceLimited extends RuntimeException {}
+class TemporaryFailure extends RuntimeException {}
 
 function fetchPage(int $offset): array {
     $curl=curl_init(SOURCE.'?platform=all&offset='.$offset.'&locale=en');
     $buffer='';
-    $delay=SYNC_INTERVAL;
+    $delay=300;
     curl_setopt_array($curl,[
         CURLOPT_HTTPHEADER=>['Accept: application/json'],
         CURLOPT_USERAGENT=>'PremiumProxies/14.0',
@@ -36,7 +34,7 @@ function fetchPage(int $offset): array {
         throw new SourceLimited('Source rate limit');
     }
     if (!$ok || curl_getinfo($curl,CURLINFO_RESPONSE_CODE)!==200)
-        throw new RuntimeException('Source unavailable at offset '.$offset.' ('.curl_getinfo($curl,CURLINFO_RESPONSE_CODE).', curl '.curl_errno($curl).')');
+        throw new TemporaryFailure('Source unavailable at offset '.$offset.' ('.curl_getinfo($curl,CURLINFO_RESPONSE_CODE).', curl '.curl_errno($curl).')');
     return json_decode($buffer,true,16,JSON_THROW_ON_ERROR);
 }
 
@@ -110,23 +108,31 @@ function saveCatalog(array $rows,string $path): void {
         if (file_exists($tmp)) unlink($tmp);
     }
 }
-function syncNow(bool $force=false): string {
+function isFresh(int $last, string $mode, int $now): bool {
+    if (!$last || $mode==='force') return false;
+    return $now-$last < ($mode==='manual' ? MANUAL_INTERVAL : SYNC_INTERVAL);
+}
+
+function syncNow(string $mode='auto'): string {
     $fp=fopen(__DIR__.'/../data/sync.lock','c+');
     if(!$fp) throw new RuntimeException('Data directory must be writable');
     try{
         if(!flock($fp,LOCK_EX|LOCK_NB)) return 'busy';
-        if(is_file(COOLDOWN) && (int)file_get_contents(COOLDOWN)>time()) return 'limited';
-        $progress=is_file(CHECKPOINT)?json_decode(file_get_contents(CHECKPOINT),true):[];
-        if(!is_array($progress) || ($progress['started']??0)<time()-1800) $progress=[];
-        $last=(int)stream_get_contents($fp);
-        if(!$force && !$progress && time()-$last<SYNC_INTERVAL) return 'cached';
+        if(waitForRetry()) return 'limited';
+        $progress=pendingSync();
+        try { [$previous,$stats]=catalog(); } catch(Throwable) { $previous=$stats=[]; }
+        if(!$progress && $previous && isFresh((int)$stats['last_update'],$mode,time())) return 'cached';
         $progress['started']??=time();
-        try { [$previous]=catalog(); } catch(Throwable) { $previous=[]; }
         try {
             $items=collectPages('fetchPage',$previous,$progress,PHP_SAPI==='cli'?360:6);
         } catch(SourceLimited $e) {
             saveCatalog($progress,CHECKPOINT);
             return 'limited';
+        } catch(TemporaryFailure $e) {
+            // Save completed pages but never replace a good snapshot on network failure.
+            saveCatalog($progress,CHECKPOINT);
+            file_put_contents(COOLDOWN,(string)(time()+60));
+            throw $e;
         } catch(Throwable $e) {
             if(is_file(CHECKPOINT)) unlink(CHECKPOINT);
             file_put_contents(COOLDOWN,(string)(time()+60));
