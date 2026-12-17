@@ -4,6 +4,10 @@
 
 فهرست فارسی پروکسی‌های تلگرام برای کاربران ایران. دستگاه و کشور را انتخاب کنید، پینگ‌های گزارش‌شده از ایران را مقایسه کنید و لینک دلخواه را در تلگرام باز کنید.
 
+[**دانلود مستقیم بستهٔ cPanel نسخهٔ ۱۴**](https://raw.githubusercontent.com/BKarimi1390/Premium-Proxy/v14.0.0/downloads/Premium-Proxies-v14-cPanel.zip) · [راهنمای انتشار](https://github.com/BKarimi1390/Premium-Proxy/releases/tag/v14.0.0)
+
+فایل ZIP را در پوشهٔ مقصد هاست Extract کنید و «به‌روزرسانی» را بزنید تا اولین فهرست دریافت شود.
+
 [وب‌سایت پروژه](https://metora.ir/Premium_proxies) · [راهنمای نصب روی هاست و تنظیم Cron](README-fa.txt)
 
 </div>
