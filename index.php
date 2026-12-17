@@ -8,9 +8,12 @@
 <meta name="description" content="<?=esc($t['intro'])?>">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" as="font" href="assets/<?=$lang==='fa'?'fa':'en'?>.woff2" crossorigin>
-<script src="assets/theme.js"></script>
-<link rel="stylesheet" href="assets/site.css?v=15">
-<script src="assets/site.js?v=15" defer></script>
+<script src="assets/theme.js?v=16"></script>
+<link rel="stylesheet" href="assets/site.css?v=16">
+<link rel="stylesheet" href="assets/motion.css?v=16">
+<script src="assets/site.js?v=16" defer></script>
+<script src="assets/motion.js?v=16" defer></script>
+<script src="assets/flight.js?v=16" defer></script>
 </head>
 <body id="home" data-text="<?=esc(json_encode($t,JSON_UNESCAPED_UNICODE))?>">
 <header>
@@ -37,7 +40,18 @@
             <a class="btn" href="#list"><?=$t['list']?><?=icon('arrow-down')?></a>
         </div>
     </div>
-    <div class="art"><img src="assets/sky.webp" alt="" width="1536" height="1024" fetchpriority="high"></div>
+    <div class="art">
+        <div class="scene" aria-hidden="true">
+            <img src="assets/sky.webp" alt="" width="1536" height="1024" fetchpriority="high">
+            <canvas id="flight" width="1536" height="1024"></canvas>
+        </div>
+        <button type="button" id="motion" hidden aria-label="<?=$t['pauseMotion']?>">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path class="pause-icon" stroke-width="3.5" d="M8 5v14m8-14v14"/>
+                <path class="play-icon" fill="currentColor" d="M6 4.5v15L19 12Z"/>
+            </svg>
+        </button>
+    </div>
 </section>
 </div>
 <div class="wrap stats">

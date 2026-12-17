@@ -6,6 +6,8 @@ home|خانه|Home|Главная|首页
 proxies|پروکسی‌ها|Proxies|Прокси|代理
 guide|راهنمای اتصال|How to connect|Как подключиться|连接指南
 faq|سوالات متداول|FAQ|Вопросы|常见问题
+pauseMotion|توقف انیمیشن‌ها|Pause animations|Остановить анимацию|暂停动画
+playMotion|پخش انیمیشن‌ها|Play animations|Включить анимацию|播放动画
 theme|تغییر پوسته|Switch theme|Сменить тему|切换主题
 saved|ذخیره‌شده‌ها|Saved|Избранное|已收藏
 save|ذخیره پروکسی|Save proxy|Сохранить прокси|收藏代理

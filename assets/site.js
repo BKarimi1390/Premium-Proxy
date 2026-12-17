@@ -27,10 +27,11 @@ function tick() {
 }
 tick();
 setInterval(tick,30000);
-$('theme').onclick=()=>{
+function toggleTheme(){
   root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';
   store('theme',root.dataset.theme);
-};
+}
+$('theme').onclick=toggleTheme;
 $('language').onchange=()=>{
   const url=new URL(location.href);
   url.searchParams.set('lang',$('language').value);
@@ -325,11 +326,13 @@ cards.onclick=async e=>{
     }
     store('pp_saved',JSON.stringify([...saved]));
     paintSaves();
+    btn.dispatchEvent(new CustomEvent('bookmarkchange',{bubbles:true,detail:saved.has(id)}));
     if(onlySaved)load();
   }
   if(btn.dataset.copy){
     try{
       await navigator.clipboard.writeText(btn.dataset.copy);
+      btn.dispatchEvent(new CustomEvent('linkcopied',{bubbles:true}));
       notify(t.copied);
     }catch{window.prompt(t.copy,btn.dataset.copy)}
   }
