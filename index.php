@@ -1,0 +1,87 @@
+<?php require __DIR__.'/lib/view.php'; ?>
+<!doctype html>
+<html lang="<?=$lang?>" dir="<?=$lang==='fa'?'rtl':'ltr'?>">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?=$t['line1'].' '.$t['line2']?> | Premium Proxies</title>
+<meta name="description" content="<?=esc($t['intro'])?>">
+<link rel="icon" href="assets/mark.svg">
+<link rel="preload" as="font" href="assets/<?=$lang==='fa'?'fa':'en'?>.woff2" crossorigin>
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body id="home" data-text="<?=esc(json_encode($t,JSON_UNESCAPED_UNICODE))?>">
+<header>
+<div class="wrap bar">
+    <?=brand()?>
+    <nav id="nav"><?php foreach(['home'=>'home','list'=>'proxies','guide'=>'guide','faq'=>'faq'] as $key=>$label): ?><a href="#<?=$key?>" <?=$key==='home'?'class="active"':''?>><?=$t[$label]?></a><?php endforeach ?></nav>
+    <div class="tools">
+        <button id="saved" class="btn square" aria-pressed="false" aria-label="<?=$t['saved']?>" title="<?=$t['saved']?>"><?=icon('bookmark')?></button>
+        <button id="theme" class="btn square" aria-label="<?=$t['theme']?>" title="<?=$t['theme']?>"><?=icon('moon').icon('sun')?></button>
+        <label class="picker language"><?=icon('globe')?><span><?=LANGS[$lang]?></span><?=icon('chevron-down')?><select aria-label="Language" id="language"><?php foreach(LANGS as $k=>$label): ?><option value="<?=$k?>" <?=$k===$lang?'selected':''?>><?=$label?></option><?php endforeach ?></select></label>
+        <button id="menu" class="btn square" aria-controls="nav" aria-expanded="false" aria-label="Menu"><?=icon('menu')?></button>
+    </div>
+</div>
+</header>
+<main>
+<div class="sky">
+<section class="wrap hero">
+    <div class="copy">
+        <span class="status <?=!$stats["count"]?"off":""?>" id="status"><i></i><span><?=$stats['count']?$t['online']:$t['offline']?></span></span>
+        <h1><?=$t['line1']?><br><span><?=$t['line2']?></span></h1>
+        <p><?=$t['intro']?></p>
+        <div class="actions">
+            <a class="btn primary" id="best" rel="nofollow" <?=$stats['best']?'href="'.esc($stats['best']['tgUrl']).'"':'hidden'?>><?=icon('zap')?><?=$t['quick']?></a>
+            <a class="btn" href="#list"><?=$t['list']?><?=icon('arrow-down')?></a>
+        </div>
+    </div>
+    <div class="art"><img src="assets/sky.webp" alt="" width="1536" height="1024" fetchpriority="high"></div>
+</section>
+</div>
+<div class="wrap stats">
+    <?php foreach(['total'=>['server',num($stats['count'])],'nations'=>['earth',num($stats['countries'])],'ping'=>['activity',isset($stats['best']['ping'])?num($stats['best']['ping']).' <small>ms</small>':'—'],'updated'=>['clock-3','—']] as $id=>[$svg,$value]): ?>
+    <div class="stat"><span class="stat-icon"><?=icon($svg)?></span><div><span><?=$t[$id]?></span><strong id="<?=$id?>" <?=$id==='ping'?'dir="ltr"':''?> <?=$id==='updated'?'data-time="'.$stats['last_update'].'"':''?>><?=$value?></strong></div></div>
+    <?php endforeach ?>
+</div>
+<section class="wrap directory" id="list">
+    <div class="title">
+        <h2><span id="heading"><?=$t['list']?></span> <span id="count"><?=num($result['total'])?></span></h2>
+        <button id="refresh" class="btn"><?=icon('refresh-cw')?><span><?=$t['refresh']?></span></button>
+    </div>
+    <div class="filters">
+        <div id="devices"><?php foreach(['all'=>'layers','android'=>'android','ios'=>'apple','desktop'=>'monitor'] as $key=>$svg): ?>
+        <button data-device="<?=$key?>" aria-pressed="<?=$key===$result['platform']?'true':'false'?>"><?=icon($svg)?><?=$t[$key]?></button>
+        <?php endforeach ?></div>
+        <div class="selectors">
+        <?php foreach(['country'=>['globe',[''=>$t['country']]+array_intersect_key($names,$countries)],'sort'=>['arrow-down-wide-narrow',['recommended'=>$t['recommended'],'ping'=>$t['ping'],'likes'=>$t['likes']]]] as $key=>[$svg,$values]): ?>
+        <label class="picker"><?=icon($svg)?><span><?=esc($values[$result[$key]]??reset($values))?></span><?=icon('chevron-down')?>
+        <select id="<?=$key?>" aria-label="<?=$key==='country'?$t['country']:$t['recommended']?>"><?php foreach($values as $v=>$label): ?><option value="<?=$v?>" <?=$v===$result[$key]?'selected':''?>><?=esc($label)?></option><?php endforeach ?></select></label>
+        <?php endforeach ?>
+        </div>
+    </div>
+    <div class="grid" id="cards" data-next="<?=$result['next']?>"><?=cards($result['page'])?></div>
+    <div id="empty" <?=$result['total']?'hidden':''?>><?=icon('search')?><p><?=$stats['count']?$t['empty']:(getenv('PP_CRON_ONLY')==='1'?$t['offline']:$t['setup'])?></p><button class="btn" id="reset" <?=$stats['count']?'':'hidden'?>><?=$t['reset']?></button></div>
+    <button class="btn" id="more" <?=$result['done']?'hidden':''?>><?=$t['more']?><?=icon('chevron-down')?></button>
+</section>
+<section class="wrap lower" id="guide">
+    <h2><?=$t['guide']?></h2>
+    <div class="grid"><?php foreach([1=>'sliders-horizontal',2=>'send',3=>'circle-check'] as $i=>$svg): ?>
+        <div class="step"><span class="stat-icon"><?=icon($svg)?></span><h3><?=num($i)?>. <?=$t['step'.$i]?></h3><p><?=$t['hint'.$i]?></p></div>
+    <?php endforeach ?></div>
+</section>
+<section class="wrap lower" id="faq">
+    <h2><?=$t['faq']?></h2>
+    <div><?php foreach(range(1,4) as $i): ?><details><summary><?=$t['q'.$i]?><?=icon('chevron-down')?></summary><p><?=$t['a'.$i]?></p></details><?php endforeach ?></div>
+</section>
+</main>
+<footer><div class="wrap"><?=brand()?><span><?=$t['credit']?></span><a class="btn square" href="#home" aria-label="<?=$t['home']?>"><?=icon('arrow-up')?></a></div></footer>
+<dialog id="details" aria-labelledby="modalName">
+    <div class="title"><h2 id="modalName"></h2><button aria-label="<?=$t['close']?>" id="close"><?=icon('x')?></button></div>
+    <p id="support"></p><h3><?=$t['latency']?></h3><div id="pings"></div>
+    <div class="rate"><?php foreach(['up','down'] as $vote): ?><button class="btn" aria-label="<?=$t[$vote]?>" data-vote="<?=$vote?>"><?=icon('thumbs-'.$vote)?><span></span></button><?php endforeach ?></div>
+    <small><?=$t['local']?></small>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

@@ -1,0 +1,11 @@
+# Generated catalog, partial downloads, locks and cooldown timers
+/data/*
+!/data/.htaccess
+*.tmp
+*.log
+.env
+.env.*
+*.zip
+.DS_Store
+.idea/
+.vscode/
