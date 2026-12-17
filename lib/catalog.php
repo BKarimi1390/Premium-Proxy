@@ -14,9 +14,13 @@ const SYNC_INTERVAL = 600;
 const MANUAL_INTERVAL = 60;
 const RESUME_WINDOW = 1800;
 
+function isCatalogList(array $rows): bool {
+    return !$rows || array_keys($rows)===range(0,count($rows)-1);
+}
+
 function httpsTransport(): string {
     if(function_exists('curl_init') && function_exists('curl_exec'))return 'curl';
-    if(filter_var(ini_get('allow_url_fopen'),FILTER_VALIDATE_BOOLEAN) && in_array('https',stream_get_wrappers(),true))return 'streams';
+    if(function_exists('ini_get') && function_exists('stream_get_wrappers') && filter_var(ini_get('allow_url_fopen'),FILTER_VALIDATE_BOOLEAN) && in_array('https',stream_get_wrappers(),true))return 'streams';
     return 'none';
 }
 
@@ -38,7 +42,7 @@ function syncStatus(array $stats): array {
     $cronOnly=getenv('PP_CRON_ONLY')==='1';
     return [
         'source'=>'ProxyBolt',
-        'version'=>18,'release'=>'18.1.0',
+        'version'=>18,'release'=>'18.2.0',
         'catalog'=>$stats['origin']??'empty',
         'writable'=>is_writable(dirname(FILE_POOL)),
         'https'=>httpsTransport(),
@@ -68,7 +72,7 @@ function choice(string $key, array $choices, string $fallback): string {
     $value = $_GET[$key] ?? null;
     return in_array($value, $choices, true) ? $value : $fallback;
 }
-function validEntry(mixed $row): bool {
+function validEntry($row): bool {
     if (!is_array($row) || ($row['status'] ?? 'online') !== 'online') return false;
     $port = $row['port'] ?? 0;
     $id = $row['id'] ?? 0;

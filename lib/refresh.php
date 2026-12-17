@@ -23,7 +23,7 @@ try {
     }
 } catch(Throwable $e) {
     error_log('Premium Proxies: '.$e->getMessage());
-    $status=!is_writable(dirname(FILE_POOL)) || str_contains($e->getMessage(),'write failed') || str_contains($e->getMessage(),'writable') ? 'storage' : 'failed';
+    $status=!is_writable(dirname(FILE_POOL)) || strpos($e->getMessage(),'write failed')!==false || strpos($e->getMessage(),'writable')!==false ? 'storage' : 'failed';
 }
 clearstatcache();
 [, $stats]=visibleCatalog();

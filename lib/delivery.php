@@ -4,7 +4,7 @@ require_once __DIR__.'/sync.php';
 require_once __DIR__.'/proof.php';
 securePage();
 header('Content-Type: application/json; charset=utf-8');
-function finishDelivery(int $code,string $status):never {
+function finishDelivery(int $code,string $status):void {
     http_response_code($code);
     exit(json_encode(['status'=>$status]));
 }
@@ -16,7 +16,7 @@ if((int)($_SERVER['CONTENT_LENGTH']??0)>2000000)finishDelivery(413,'limit');
 $body=(string)file_get_contents('php://input',false,null,0,2000001);
 if(!$body || strlen($body)>2000000 || !verifyDelivery($proof,$body,githubKeys()))finishDelivery(403,'proof');
 $items=json_decode($body,true,16);
-if(!is_array($items) || !array_is_list($items) || !$items || count($items)>5000)finishDelivery(422,'invalid');
+if(!is_array($items) || !isCatalogList($items) || !$items || count($items)>5000)finishDelivery(422,'invalid');
 $stamp=$items[0]['synced_at']??0;
 if(!is_int($stamp) || $stamp<time()-600 || $stamp>time()+30)finishDelivery(422,'time');
 $seen=[];

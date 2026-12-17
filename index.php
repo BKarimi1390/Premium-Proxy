@@ -1,4 +1,16 @@
-<?php require __DIR__.'/lib/view.php'; ?>
+<?php
+// Some hosts force index.php ahead of DirectoryIndex. Keep the public
+// snapshot available if this interpreter cannot load the dynamic view.
+try {
+    require __DIR__.'/lib/view.php';
+} catch (Throwable $problem) {
+    if (PHP_SAPI==='cli' || !is_file(__DIR__.'/index.html')) throw $problem;
+    error_log('Premium Proxies: view initialization failed');
+    http_response_code(200);
+    readfile(__DIR__.'/index.html');
+    exit;
+}
+?>
 <!doctype html>
 <html lang="<?=$lang?>" dir="<?=$lang==='fa'?'rtl':'ltr'?>">
 <head>
@@ -8,14 +20,15 @@
 <meta name="description" content="<?=esc($t['intro'])?>">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" as="font" href="assets/<?=$lang==='fa'?'fa':'en'?>.woff2" crossorigin>
-<script src="assets/theme.js?v=18.1"></script>
-<link rel="stylesheet" href="assets/site.css?v=18.1">
-<link rel="stylesheet" href="assets/motion.css?v=18.1">
-<script src="assets/site.js?v=18.1" defer></script>
-<script src="assets/motion.js?v=18.1" defer></script>
-<script src="assets/flight.js?v=18.1" defer></script>
-<link rel="stylesheet" href="assets/regions.css?v=18.1">
-<script src="assets/regions.js?v=18.1" defer></script>
+<script src="assets/theme.js?v=18.2"></script>
+<link rel="stylesheet" href="assets/site.css?v=18.2">
+<link rel="stylesheet" href="assets/motion.css?v=18.2">
+<script src="assets/standby.js?v=18.2" defer></script>
+<script src="assets/site.js?v=18.2" defer></script>
+<script src="assets/motion.js?v=18.2" defer></script>
+<script src="assets/flight.js?v=18.2" defer></script>
+<link rel="stylesheet" href="assets/regions.css?v=18.2">
+<script src="assets/regions.js?v=18.2" defer></script>
 </head>
 <body id="home" data-text="<?=esc(json_encode($t,JSON_UNESCAPED_UNICODE))?>">
 <header>

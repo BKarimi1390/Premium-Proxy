@@ -35,7 +35,7 @@ try {
     $partial=[];
     collectPages(fn()=>['done'=>true,'html'=>''],[],$partial,5);
     $caught=false;
-} catch(RuntimeException) {$caught=true;}
+} catch(RuntimeException $e) {$caught=true;}
 verify($caught,'Reject empty replacement');
 
 verify(!isFresh(0,'auto',1000),'An empty install starts immediately');
@@ -44,12 +44,12 @@ verify(!isFresh(930,'manual',1000) && isFresh(930,'auto',1000),'Manual refresh b
 verify(!isFresh(400,'auto',1000),'Automatic refresh is due after ten minutes');
 verify(!isFresh(999,'force',1000),'CLI can request an immediate update');
 $progress=[];
-verify(collectPages(fn()=>throw new Exception('no network expected'),[],$progress,0)===null,'Expired request budget');
+verify(collectPages(function(){throw new Exception('no network expected');},[],$progress,0)===null,'Expired request budget');
 $progress=[];
 try {
     collectPages(fn()=>['done'=>false,'next'=>10,'html'=>$sample],[],$progress,2);
     $caught=false;
-} catch(RuntimeException) {$caught=true;}
+} catch(RuntimeException $e) {$caught=true;}
 verify($caught,'Reject inconsistent upstream pagination');
 
 verify(addressCountry('5.160.0.1')==='ir' && addressCountry('8.8.8.8')==='us','IPv4 country ranges');
@@ -74,7 +74,7 @@ verify($result['total']===1 && $result['page'][0]['id']===3 && $result['regionCo
 $_GET=['country'=>'unknown','ids'=>'3,4'];
 $result=selection($pool,$names);
 verify($result['total']===1 && $result['page'][0]['id']===4 && array_sum($result['regionCounts'])===2,'Saved and unknown filters');
-verify(str_contains(file_get_contents(__DIR__.'/../assets/flags/ir.svg'),'lion_and_sun'),'Local Iranian flag');
+verify(strpos(file_get_contents(__DIR__.'/../assets/flags/ir.svg'),'lion_and_sun')!==false,'Local Iranian flag');
 
 $bootstrap=syncStatus(['origin'=>'starter','last_update'=>time()]);
 verify($bootstrap['version']===18 && $bootstrap['stale'] && $bootstrap['catalog']==='starter','Offline list never reported as a successful sync');

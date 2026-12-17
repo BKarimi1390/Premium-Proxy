@@ -18,7 +18,7 @@ function fetchPage(int $offset): array {
         ],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
         $data=@file_get_contents($url,false,$context,0,1500001);
         $headers=$http_response_header??[];
-        if(str_contains($headers[0]??'',' 429 ')){
+        if(strpos($headers[0]??'',' 429 ')!==false){
             $delay=300;
             foreach($headers as $header)if(stripos($header,'Retry-After:')===0){
                 $value=trim(substr($header,12));
@@ -27,7 +27,7 @@ function fetchPage(int $offset): array {
             file_put_contents(COOLDOWN,(string)(time()+$delay));
             throw new SourceLimited('Source rate limit');
         }
-        if(!str_contains($headers[0]??'',' 200 ') || !$data || strlen($data)>1500000)
+        if(strpos($headers[0]??'',' 200 ')===false || !$data || strlen($data)>1500000)
             throw new TemporaryFailure('Source unavailable over HTTPS');
         return json_decode($data,true,16,JSON_THROW_ON_ERROR);
     }
@@ -77,7 +77,7 @@ function sourceCard(string $html): ?array {
     if (preg_match('/title="🇮🇷\s*(\d*)\s*·\s*🇷🇺\s*(\d*)\s*·\s*🇨🇳\s*(\d*)/u',$html,$ms)){
         foreach(['ir','ru','cn'] as $i=>$region)$pings[$region]=$ms[$i+1]!==''?(int)$ms[$i+1]:null;
     }
-    $devices=preg_match('/^[0-9a-f]+$/iD',$secret)?DEVICES:(str_starts_with(strtolower($secret),'ee')?['android']:['android','ios']);
+    $devices=preg_match('/^[0-9a-f]+$/iD',$secret)?DEVICES:(stripos($secret,'ee')===0?['android']:['android','ios']);
     $p=['id'=>(int)$id[1],'host'=>$host,'port'=>(int)$link[2],'secret'=>$secret,'status'=>'online','cc'=>$cc,
         'country'=>dictionaries()['en'][$cc]??'Unknown','platforms'=>$devices,'pings'=>$pings,
         'likes'=>preg_match('/data-like-count="true">\s*(\d+)/',$html,$up)?(int)$up[1]:0,
@@ -149,7 +149,7 @@ function syncNow(string $mode='auto'): string {
             return 'disabled';
         }
         $progress=pendingSync();
-        try { [$previous,$stats]=catalog(); } catch(Throwable) { $previous=$stats=[]; }
+        try { [$previous,$stats]=catalog(); } catch(Throwable $e) { $previous=$stats=[]; }
         if(!$progress && $previous && isFresh((int)$stats['last_update'],$mode,time())) return 'cached';
         $baseline=$stats;
         if(!$previous && is_file(STARTER)){

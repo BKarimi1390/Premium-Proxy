@@ -32,9 +32,8 @@ function cards(array $rows):string {
         $cc=$p['cc'];
         $ms=ping($p);
         $quality=$ms===null?'neutral':($ms<150?'fast':($ms<350?'mid':'slow'));
-        $origin=$t[match($p['cc_source']) {
-            'source'=>'sourceLocation','ip'=>'ipLocation','dns'=>'dnsLocation',default=>'unknown'
-        }];
+        $sources=['source'=>'sourceLocation','ip'=>'ipLocation','dns'=>'dnsLocation'];
+        $origin=$t[$sources[$p['cc_source']]??'unknown'];
         $meta=['origin'=>$origin,'cc'=>$cc,'ping'=>array_map(fn($region)=>[$names[$region],ping($p,$region),$region],['ir','ru','cn']),
                'devices'=>array_values(array_map(fn($d)=>$t[$d], array_intersect(DEVICES,$p['platforms']))),
                'up'=>(int)($p['likes']??0),'down'=>(int)($p['dislikes']??0)];

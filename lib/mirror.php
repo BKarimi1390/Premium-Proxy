@@ -17,7 +17,7 @@ function getMirror(): string {
     if(httpsTransport()==='streams'){
         $context=stream_context_create(['http'=>['timeout'=>6,'follow_location'=>0,'user_agent'=>'PremiumProxies/18.1']]);
         $body=@file_get_contents(PUBLIC_MIRROR,false,$context,0,2000001);
-        return str_contains($http_response_header[0]??'',' 200 ')?(string)$body:'';
+        return strpos($http_response_header[0]??'',' 200 ')!==false?(string)$body:'';
     }
     return '';
 }
@@ -25,7 +25,7 @@ function getMirror(): string {
 function checkedMirror(string $body,int $last,int $size,int $now):array {
     if(!$body || strlen($body)>2000000)return [];
     $items=json_decode($body,true,16);
-    if(!is_array($items) || !array_is_list($items) || count($items)<max(1,$size*.5) || count($items)>5000)return [];
+    if(!is_array($items) || !isCatalogList($items) || count($items)<max(1,$size*.5) || count($items)>5000)return [];
     $stamp=$items[0]['synced_at']??0;
     if(!is_int($stamp) || $stamp<=$last || $stamp<$now-7200 || $stamp>$now+30)return [];
     $seen=[];

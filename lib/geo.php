@@ -13,6 +13,7 @@ function locationHost(string $host): string {
 // A row is the first address of the range in network byte order, then two letters.
 function addressCountry(string $ip): string {
     static $files=[];
+    if(!function_exists('inet_pton'))return '';
     $address=@inet_pton($ip);
     if($address===false) return '';
     if(strlen($address)===16 && substr($address,0,12)===str_repeat(chr(0),10)."\xff\xff")

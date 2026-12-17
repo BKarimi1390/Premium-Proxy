@@ -35,6 +35,7 @@ $('theme').onclick=toggleTheme;
 $('language').onchange=()=>{
   const url=new URL(location.href);
   url.searchParams.set('lang',$('language').value);
+  if(root.dataset.static)url.pathname=new URL($('language').value==='fa'?'index.html':'index-'+$('language').value+'.html',location.href).pathname;
   location.assign(url);
 };
 function menu(open){
@@ -54,6 +55,7 @@ addEventListener('scroll',highlight,{passive:true});
 highlight();
 
 const cards=$('cards');
+const standby=typeof createStandby==='function'?createStandby():null;
 const saved=new Set();
 try {
   for(const id of JSON.parse(read('pp_saved')||'[]')) if(/^\d+$/.test(id)) saved.add(String(id));
@@ -120,13 +122,24 @@ async function load(append=false, preserve=false){
   widgets();
   const timer=setTimeout(()=>controller.abort(),15000);
   try{
-    const response=await fetch('api.php?'+params,{signal:controller.signal,cache:'no-store'});
-    if(!response.ok)throw Error('catalog');
-    const data=await response.json();
+    let data;
+    if(!standby?.active){
+      try{
+        const response=await fetch('api.php?'+params,{signal:controller.signal,cache:'no-store'});
+        if(!response.ok)throw Error('catalog');
+        data=await response.json();
+        if(!data.ok || typeof data.html!=='string')throw Error('Invalid catalog');
+      }catch(err){
+        if(!standby || request!==controller)throw err;
+        await standby.local();
+      }
+    }
+    if(standby?.active)data=standby.select(params);
     if(controller!==request)return false;
     if(append && data.last_update!==Number($('updated').dataset.time))return load();
     if(!append) cards.replaceChildren();
-    cards.insertAdjacentHTML('beforeend',data.html);
+    if(data.nodes)cards.append(...data.nodes);
+    else cards.insertAdjacentHTML('beforeend',data.html);
     cards.dataset.next=data.next;
     $('more').hidden=data.done;
     $('count').textContent=format(data.total);
@@ -184,7 +197,8 @@ function plan(seconds=60){
 }
 function showState(sync,progress=false,error=''){
   const available=Number(cards.dataset.size)>0;
-  if(!progress && sync?.writable===false)error=t.storage;
+  if(!progress && sync?.catalog==='standby')error=t.standby;
+  else if(!progress && sync?.writable===false)error=t.storage;
   else if(!progress && sync?.catalog==='starter' && !error)error=t.starter;
   const status=$('status'), note=$('sync-note');
   status.classList.toggle('off',!progress && !!(error || sync?.stale || !available));
@@ -215,6 +229,16 @@ async function applyUpdate(data,manual=false){
     await load(false,true);
   }
 }
+async function useStandby(manual){
+  if(!standby)return false;
+  try{
+    await standby.local();
+    if(!cards.hasAttribute('aria-busy'))await load(false,true);
+    const changed=await standby.sync(manual).catch(()=>false);
+    if(changed && !cards.hasAttribute('aria-busy'))await load(false,true);
+    return true;
+  }catch{return false}
+}
 async function refresh(manual=true){
   if(running)return;
   running=true;
@@ -230,6 +254,7 @@ async function refresh(manual=true){
       const mode=manual&&!continuing?'manual':'auto';
       const data=await requestSync('api.php?mode='+mode,true);
       state=data.sync;
+      if(state)standby?.reset();
       if(!state)throw Error('Unexpected response');
       const status=data.status;
       if(status==='busy'||status==='partial'){
@@ -251,7 +276,7 @@ async function refresh(manual=true){
       }else throw Error('Sync failed');
       break;
     }
-  }catch{ error=t.waiting; delay=30 }
+  }catch{ error=await useStandby(manual)?t.standby:t.waiting; delay=60 }
   finally{
     running=false;
     button.disabled=false;
@@ -269,7 +294,9 @@ async function checkSource(){
     if(running)return;
     const sync=data.sync;
     if(!sync)throw Error('No sync metadata');
-    await applyUpdate(data);
+    const recovering=!!standby?.active;
+    if(data.count)standby?.reset();
+    await applyUpdate(data,recovering);
     if(running)return;
     if(sync.web_enabled && sync.writable!==false && sync.next_in===0){
       await refresh(false);
@@ -277,13 +304,33 @@ async function checkSource(){
       showState(sync,false,sync.retry_after?(sync.https==='none'?t.disabled:t.sourceError):'');
       plan(sync.next_in||60);
     }
-  }catch{if(!running){showState(null,false,t.waiting);plan(30)}}
+  }catch{
+    if(!running){
+      const backup=await useStandby(false);
+      if(!running){showState(null,false,backup?t.standby:t.waiting);plan(60)}
+    }
+  }
   finally{checking=false}
 }
 $('refresh').onclick=()=>refresh(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkSource()});
 addEventListener('online',checkSource);
 addEventListener('pageshow',event=>{if(event.persisted)checkSource()});
+if(root.dataset.static){
+  const q=new URLSearchParams(location.search);
+  const desired=q.get('lang');
+  if(['fa','en','ru','zh'].includes(desired) && desired!==lang){
+    const target=new URL(desired==='fa'?'index.html':'index-'+desired+'.html',location.href);
+    target.search=location.search;
+    target.hash=location.hash;
+    location.replace(target);
+  }
+  if(['android','ios','desktop'].includes(q.get('platform')))platform=q.get('platform');
+  for(const key of ['country','sort']){
+    if([...$(key).options].some(o=>o.value===q.get(key)))$(key).value=q.get(key);
+  }
+  if(q.has('platform') || q.has('country') || q.has('sort'))load();
+}
 checkSource();
 
 function regionFlag(code){
