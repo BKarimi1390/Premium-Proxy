@@ -38,17 +38,18 @@ function fetchPage(int $offset): array {
     return json_decode($buffer,true,16,JSON_THROW_ON_ERROR);
 }
 
-function sourceCard(string $html,array $known): ?array {
+function sourceCard(string $html): ?array {
     if (!preg_match('/data-card\s+data-id="(\d+)"/',$html,$id) ||
         !preg_match('~tg://proxy\?server=([^&"]+)&port=(\d+)&secret=([^&"\s]+)~',html_entity_decode($html,ENT_QUOTES|ENT_HTML5,'UTF-8'),$link)) return null;
     $host=rawurldecode($link[1]);
     $secret=rawurldecode($link[3]);
-    $cc=$known[$host]??'';
+    $cc='';
     if (preg_match('/class="flag"[^>]*>\s*([\x{1F1E6}-\x{1F1FF}])([\x{1F1E6}-\x{1F1FF}])/u',$html,$flag)) {
         $cc=chr(ord($flag[1][3])-0xa6+97).chr(ord($flag[2][3])-0xa6+97);
     } elseif (preg_match('/class="country">\s*Telegram proxy\s+([^<]+)</',$html,$name)) {
         $cc=array_search(trim($name[1]),dictionaries()['en'],true)?:$cc;
     }
+    if(!isset(dictionaries()['en'][$cc]))$cc='';
     $pings=[];
     if (preg_match('/title="🇮🇷\s*(\d*)\s*·\s*🇷🇺\s*(\d*)\s*·\s*🇨🇳\s*(\d*)/u',$html,$ms)){
         foreach(['ir','ru','cn'] as $i=>$region)$pings[$region]=$ms[$i+1]!==''?(int)$ms[$i+1]:null;
@@ -62,8 +63,6 @@ function sourceCard(string $html,array $known): ?array {
 }
 
 function collectPages(callable $fetch,array $old,array &$progress, int $budget): ?array {
-    $known=[];
-    foreach($old as $row) if (!empty($row['cc'])) $known[$row['host']]=$row['cc'];
     $start=microtime(true);
     $items=$progress['items']??[];
     $offset=$progress['offset']??0;
@@ -78,13 +77,16 @@ function collectPages(callable $fetch,array $old,array &$progress, int $budget):
         $count=preg_match_all('~<article\b[^>]*data-card[^>]*>.*?</article>~s',$data['html'],$cards);
         if (!$count && (!$data['done'] || trim($data['html'])!=='')) throw new RuntimeException('Unexpected empty page');
         $accepted=0;
+        $batch=[];
         foreach($cards[0] as $html){
-            if($entry=sourceCard($html,$known)){
+            if($entry=sourceCard($html)){
                 $items[$entry['id']]=$entry;
                 $accepted++;
+                $batch[]=$entry;
             }
         }
         if ($accepted < $count*.8) throw new RuntimeException('Too many invalid records');
+        if($fetch==='fetchPage') updateDomainCountries($batch);
         if ($data['done']) {
             if (!$items || count($items)<count($old)*.5) throw new RuntimeException('Unexpected drop in catalog size');
             return array_values($items);

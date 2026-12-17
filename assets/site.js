@@ -69,7 +69,8 @@ paintSaves();
 function widgets(){
   all('[data-device]').forEach(b=>pressed(b,b.dataset.device===platform));
   pressed($('saved'),onlySaved);
-  for(const el of [$('country'),$('sort')]) el.previousElementSibling.previousElementSibling.textContent=el.selectedOptions[0].textContent;
+  for(const el of [$('country'),$('sort')]) el.previousElementSibling.previousElementSibling.textContent=el.selectedOptions[0]?.textContent || '';
+  $('country').dispatchEvent(new Event('countrypaint'));
 }
 function updateStats(data){
   cards.dataset.size=data.count;
@@ -86,13 +87,14 @@ function updateStats(data){
     unit.textContent='ms';
     $('ping').replaceChildren(format(data.best.ping)+' ',unit);
   }
-  if(!data.last_update || Number(cards.dataset.version)!==data.last_update){
+  if(data.regions){
     const select=$('country'),value=select.value;
     select.replaceChildren(new Option(t.country,''));
     for(const [cc,label] of Object.entries(data.regions))select.add(new Option(label,cc));
     select.value=value;
     if(select.selectedIndex<0)select.selectedIndex=0;
     cards.dataset.version=data.last_update;
+    $('countryBar').dataset.counts=JSON.stringify(data.regionCounts);
   }
 }
 function filterURL(){
@@ -281,6 +283,13 @@ addEventListener('online',checkSource);
 addEventListener('pageshow',event=>{if(event.persisted)checkSource()});
 checkSource();
 
+function regionFlag(code){
+  const img=document.createElement('img');
+  img.alt='';
+  img.className='countryFlag';
+  img.src='assets/flags/'+code+'.svg?v=17';
+  return img;
+}
 let detail;
 function renderVotes(){
   all('[data-vote]').forEach(button=>{
@@ -293,12 +302,18 @@ function openDetails(card){
   const id=card.dataset.id;
   detail={id,...JSON.parse(card.dataset.info),vote:read('pb_vote_'+id)};
   $('modalName').textContent=card.querySelector('h3').textContent;
+  $('countryOrigin').replaceChildren();
+  if(detail.cc)$('countryOrigin').append(regionFlag(detail.cc));
+  $('countryOrigin').append(detail.origin||t.unknown);
   $('support').textContent=detail.devices.join(' · ');
-  $('pings').replaceChildren(...detail.ping.map(([region,ping])=>{
+  $('pings').replaceChildren(...detail.ping.map(([region,ping,cc])=>{
     const line=document.createElement('div'),num=document.createElement('bdi');
     num.dir='ltr';
     num.textContent=ping===null?'—':ping+' ms';
-    line.append(region,num);
+    const label=document.createElement('span');
+    if(cc)label.append(regionFlag(cc));
+    label.append(region);
+    line.append(label,num);
     return line;
   }));
   renderVotes();

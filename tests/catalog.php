@@ -51,3 +51,27 @@ try {
     $caught=false;
 } catch(RuntimeException) {$caught=true;}
 verify($caught,'Reject inconsistent upstream pagination');
+
+verify(addressCountry('5.160.0.1')==='ir' && addressCountry('8.8.8.8')==='us','IPv4 country ranges');
+verify(addressCountry('2001:4860:4860::8888')!=='' && addressCountry('::ffff:5.160.0.1')==='ir','IPv6 and mapped IPv4');
+verify(addressCountry('127.0.0.1')==='' && addressCountry('::1')==='' && addressCountry('10.0.0.1')==='','Private IPs stay unknown');
+verify(!publicHostname('localhost') && !publicHostname('test.local') && publicHostname('one.example.org'),'Public DNS names only');
+verify(dnsCountry([['type'=>1,'data'=>'5.160.0.1'],['type'=>1,'data'=>'8.8.8.8']])==='','Ambiguous DNS');
+verify(dnsCountry([['type'=>5,'data'=>'example.org'],['type'=>28,'data'=>'::ffff:5.160.0.1']])==='ir','IPv6-only answer');
+$host=['host'=>'Example.DE.','cc'=>''];
+$key=hash('sha256','example.de');
+verify(locateEntry($host,[])===['','unknown'],'No location from a country suffix alone');
+verify(locateEntry($host,[$key=>['cc'=>'ir','at'=>time()]])===['ir','dns'],'Cached normalized hostname');
+verify(locateEntry($host,[$key=>['cc'=>'ir','at'=>time()-GEO_MAX_AGE-60]])===['','unknown'],'Expired domain data');
+verify(locateEntry(['host'=>'5.160.0.1','cc'=>'fr'],[])===['fr','source'],'Source takes precedence');
+$third=array_replace($example,['id'=>3,'host'=>'5.160.0.1','cc'=>'']);
+$fourth=array_replace($example,['id'=>4,'host'=>'unassigned.invalid','cc'=>'']);
+[$pool,$stats]=indexCatalog([$example,$second,$third,$fourth],123);
+verify($stats['located']===3 && $stats['unknown']===1 && $stats['countries']===3,'Coverage counters');
+$_GET=['country'=>'ir','platform'=>'ios'];
+$result=selection($pool,$names);
+verify($result['total']===1 && $result['page'][0]['id']===3 && $result['regionCounts']===['ca'=>1,'ir'=>1,'unknown'=>1],'Country filter and device counts');
+$_GET=['country'=>'unknown','ids'=>'3,4'];
+$result=selection($pool,$names);
+verify($result['total']===1 && $result['page'][0]['id']===4 && array_sum($result['regionCounts'])===2,'Saved and unknown filters');
+verify(str_contains(file_get_contents(__DIR__.'/../assets/flags/ir.svg'),'lion_and_sun'),'Local Iranian flag');

@@ -1,0 +1,11 @@
+IP Geolocation by DB-IP
+https://db-ip.com/
+https://db-ip.com/db/download/ip-to-country-lite
+DB-IP IP to Country Lite, December 2026
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Converted from CSV into sorted binary IPv4 and IPv6 range starts with
+lowercase ISO country codes, merging adjacent equal ranges. The lookup
+files in lib/geo are distributed under the same CC BY 4.0 license.
+SHA1 of the original uncompressed CSV: 54e57bdfda449e0be2dc91c3331e1a6aa6f5d7ac

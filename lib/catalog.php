@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/geo.php';
+
 const PAGE = 12;
 const DEVICES = ['android','ios','desktop'];
 const LANGS = ['fa'=>'فارسی', 'en'=>'English', 'ru'=>'Русский', 'zh'=>'中文'];
@@ -110,13 +112,13 @@ function indexCatalog(array $rows, int $time): array {
     $index = [];
     $stats = ['last_update'=>$time,'android'=>0,'ios'=>0,'desktop'=>0,'best'=>null];
     $countries = [];
-    $names = dictionaries()['en'];
+    $locations=domainCountries();
     $sum = $samples = 0;
     foreach ($rows as $row) {
         if (!validEntry($row) || isset($index[$row['id']])) continue;
-        $cc = $row['cc'] ?? '';
-        $row['cc'] = is_string($cc) && isset($names[$cc]) ? $cc : '';
-        if ($row['cc']) $countries[$cc] = true;
+        [$cc,$row['cc_source']]=locateEntry($row,$locations);
+        $row['cc']=$cc;
+        if ($cc) $countries[$cc]=($countries[$cc]??0)+1;
         foreach (DEVICES as $d) if (in_array($d,$row['platforms'],true)) $stats[$d]++;
         $ms = ping($row);
         if ($ms !== null) {
@@ -131,11 +133,13 @@ function indexCatalog(array $rows, int $time): array {
     $stats['count']=count($index);
     $stats['avg_ir']=$samples ? round($sum/$samples) : null;
     $stats['countries']=count($countries);
+    $stats['located']=array_sum($countries);
+    $stats['unknown']=$stats['count']-$stats['located'];
     return [$index,$stats,$countries];
 }
 function selection(array $index, array $names): array {
     $platform = choice('platform', ['all',...DEVICES], 'all');
-    $country = choice('country',array_keys($names),'');
+    $country = choice('country',[...array_keys($names),'unknown'],'');
     $sort = choice('sort',['recommended','ping','likes'],'recommended');
     $saved = null;
     if (isset($_GET['ids'])) {
@@ -144,8 +148,15 @@ function selection(array $index, array $names): array {
     }
     $items = array_values(array_filter($index, static fn($p)=>
         ($platform==='all' || in_array($platform,$p['platforms'],true))
-        && (!$country || $country===$p['cc']) && ($saved===null || isset($saved[$p['id']]))
+        && ($saved===null || isset($saved[$p['id']]))
     ));
+    $regionCounts=[];
+    foreach($items as $item){
+        $code=$item['cc']?:'unknown';
+        $regionCounts[$code]=($regionCounts[$code]??0)+1;
+    }
+    arsort($regionCounts,SORT_NUMERIC);
+    if ($country) $items=array_values(array_filter($items,static fn($p)=>($p['cc']?:'unknown')===$country));
     usort($items,static function($a,$b) use($sort){
         $rank = $sort==='likes' ? (int)($b['likes']??0) <=> (int)($a['likes']??0) : 0;
         return $rank ?: ((ping($a)??PHP_INT_MAX) <=> (ping($b)??PHP_INT_MAX)) ?: ($a['id'] <=> $b['id']);
@@ -168,5 +179,5 @@ function selection(array $index, array $names): array {
     $page=array_slice($items,$offset,$limit);
     $next=$offset+count($page);
     $total=count($items);
-    return compact('platform','sort','country','page','total','next') + ['done'=>$next>=$total];
+    return compact('platform','sort','country','regionCounts','page','total','next') + ['done'=>$next>=$total];
 }

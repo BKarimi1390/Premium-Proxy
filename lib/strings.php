@@ -33,6 +33,13 @@ all|همه|All|Все|全部
 android|اندروید|Android|Android|安卓
 ios|آی‌اواس|iOS|iOS|iOS
 desktop|دسکتاپ|Desktop|Компьютер|桌面端
+chooseCountry|انتخاب کشور|Select country|Выбор страны|选择国家
+countrySearch|جست‌وجوی نام یا کد کشور|Search by name or country code|Название или код страны|搜索国家名称或代码
+noCountry|کشوری با این نام پیدا نشد.|No matching countries.|Страны не найдены.|未找到匹配的国家。
+locationNote|موقعیت‌ها بر اساس اطلاعات منبع یا IP سرور تخمین زده می‌شوند.|Locations are estimated from source information or server IPs.|Страны определены по данным источника или IP-адресу сервера.|位置根据来源数据或服务器 IP 地址估算。
+sourceLocation|کشور اعلام‌شده توسط منبع|Country reported by the provider|Страна указана источником|来源提供的国家
+ipLocation|کشور تخمینی بر اساس IP|Estimated from the IP address|Оценка по IP-адресу|根据 IP 估算
+dnsLocation|کشور تخمینی از آخرین IP دامنه|Estimated from the domain’s last known IP|Оценка по последнему IP домена|根据域名最近的 IP 估算
 country|همه کشورها|All countries|Все страны|所有国家
 recommended|پیشنهادی|Recommended|Рекомендуемые|推荐
 likes|محبوب‌ترین|Most liked|Популярные|最受欢迎

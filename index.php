@@ -8,12 +8,14 @@
 <meta name="description" content="<?=esc($t['intro'])?>">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" as="font" href="assets/<?=$lang==='fa'?'fa':'en'?>.woff2" crossorigin>
-<script src="assets/theme.js?v=16"></script>
-<link rel="stylesheet" href="assets/site.css?v=16">
-<link rel="stylesheet" href="assets/motion.css?v=16">
-<script src="assets/site.js?v=16" defer></script>
-<script src="assets/motion.js?v=16" defer></script>
-<script src="assets/flight.js?v=16" defer></script>
+<script src="assets/theme.js?v=17"></script>
+<link rel="stylesheet" href="assets/site.css?v=17">
+<link rel="stylesheet" href="assets/motion.css?v=17">
+<script src="assets/site.js?v=17" defer></script>
+<script src="assets/motion.js?v=17" defer></script>
+<script src="assets/flight.js?v=17" defer></script>
+<link rel="stylesheet" href="assets/regions.css?v=17">
+<script src="assets/regions.js?v=17" defer></script>
 </head>
 <body id="home" data-text="<?=esc(json_encode($t,JSON_UNESCAPED_UNICODE))?>">
 <header>
@@ -70,12 +72,16 @@
         <button data-device="<?=$key?>" aria-pressed="<?=$key===$result['platform']?'true':'false'?>"><?=icon($svg)?><?=$t[$key]?></button>
         <?php endforeach ?></div>
         <div class="selectors">
-        <?php foreach(['country'=>['globe',[''=>$t['country']]+array_intersect_key($names,$countries)],'sort'=>['arrow-down-wide-narrow',['recommended'=>$t['recommended'],'ping'=>$t['ping'],'likes'=>$t['likes']]]] as $key=>[$svg,$values]): ?>
+        <button id="openCountries" class="picker" hidden aria-haspopup="dialog" aria-controls="countriesDialog">
+          <?=icon('globe')?><span><?=$t['chooseCountry']?></span><?=icon('chevron-down')?>
+        </button>
+        <?php foreach(['country'=>['globe',[''=>$t['country']]+$regionLabels],'sort'=>['arrow-down-wide-narrow',['recommended'=>$t['recommended'],'ping'=>$t['ping'],'likes'=>$t['likes']]]] as $key=>[$svg,$values]): ?>
         <label class="picker"><?=icon($svg)?><span><?=esc($values[$result[$key]]??reset($values))?></span><?=icon('chevron-down')?>
         <select id="<?=$key?>" aria-label="<?=$key==='country'?$t['country']:$t['recommended']?>"><?php foreach($values as $v=>$label): ?><option value="<?=$v?>" <?=$v===$result[$key]?'selected':''?>><?=esc($label)?></option><?php endforeach ?></select></label>
         <?php endforeach ?>
         </div>
     </div>
+    <div id="countryBar" role="group" aria-label="<?=$t['chooseCountry']?>" data-counts="<?=esc(json_encode($result['regionCounts']))?>" hidden></div>
     <div class="grid" id="cards" data-size="<?=$stats['count']?>" data-next="<?=$result['next']?>"><?=cards($result['page'])?></div>
     <div id="empty" <?=$result['total']?'hidden':''?>><?=icon('search')?><p><?=$stats['count']?$t['empty']:(getenv('PP_CRON_ONLY')==='1'?$t['offline']:$t['setup'])?></p><button class="btn" id="reset" <?=$stats['count']?'':'hidden'?>><?=$t['reset']?></button></div>
     <button class="btn" id="more" <?=$result['done']?'hidden':''?>><?=$t['more']?><?=icon('chevron-down')?></button>
@@ -91,10 +97,20 @@
     <div><?php foreach(range(1,4) as $i): ?><details><summary><?=$t['q'.$i]?><?=icon('chevron-down')?></summary><p><?=$t['a'.$i]?></p></details><?php endforeach ?></div>
 </section>
 </main>
-<footer><div class="wrap"><?=brand()?><span><?=$t['credit']?></span><a class="btn square" href="#home" aria-label="<?=$t['home']?>"><?=icon('arrow-up')?></a></div></footer>
+<footer><div class="wrap"><?=brand()?><span><?=$t['credit']?><a href="https://db-ip.com/" target="_blank" rel="noopener noreferrer" dir="ltr" class="attribution">IP Geolocation by DB-IP</a></span><a class="btn square" href="#home" aria-label="<?=$t['home']?>"><?=icon('arrow-up')?></a></div></footer>
+<dialog id="countriesDialog" aria-labelledby="regionTitle">
+    <div class="title">
+        <h2 id="regionTitle"><?=$t['chooseCountry']?> <small id="regionCount"></small></h2>
+        <button type="button" class="square" id="countryClose" aria-label="<?=$t['close']?>"><?=icon('x')?></button>
+    </div>
+    <label class="regionSearch"><?=icon('search')?><input id="regionQuery" type="search" dir="auto" autocomplete="off" placeholder="<?=esc($t['countrySearch'])?>" aria-label="<?=esc($t['countrySearch'])?>"></label>
+    <div id="regionOptions" role="group" aria-labelledby="regionTitle"></div>
+    <p id="noRegions" role="status" hidden><?=$t['noCountry']?></p>
+    <small><?=$t['locationNote']?></small>
+</dialog>
 <dialog id="details" aria-labelledby="modalName">
     <div class="title"><h2 id="modalName"></h2><button aria-label="<?=$t['close']?>" id="close"><?=icon('x')?></button></div>
-    <p id="support"></p><h3><?=$t['latency']?></h3><div id="pings"></div>
+    <div id="countryOrigin"></div><p id="support"></p><h3><?=$t['latency']?></h3><div id="pings"></div>
     <div class="rate"><?php foreach(['up','down'] as $vote): ?><button class="btn" aria-label="<?=$t[$vote]?>" data-vote="<?=$vote?>"><?=icon('thumbs-'.$vote)?><span></span></button><?php endforeach ?></div>
     <small><?=$t['local']?></small>
 </dialog>

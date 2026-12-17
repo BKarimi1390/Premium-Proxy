@@ -15,5 +15,5 @@ $body=['ok'=>true,'sync'=>$sync]+$stats;
 $body['html']=cards($result['page']);
 unset($result['page']);
 $body+=$result;
-$body['regions']=array_intersect_key($names,$countries);
+$body['regions']=$regionLabels;
 echo json_encode($body,JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
