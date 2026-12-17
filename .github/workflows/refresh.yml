@@ -1,0 +1,59 @@
+name: Refresh Telegram catalog
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: premium-proxy-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'BKarimi1390/Premium-Proxy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Request a refresh on the PHP host and verify the resulting snapshot
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, time, urllib.error, urllib.request
+          url = 'https://metora.ir/Premium_proxies/'
+          def request(path, post=False):
+              headers = {'Accept':'application/json', 'Cache-Control':'no-cache'}
+              if post:
+                  headers['X-Catalog-Refresh'] = '1'
+              req = urllib.request.Request(url+path, data=b'' if post else None, headers=headers)
+              with urllib.request.urlopen(req,timeout=35) as response:
+                  return json.load(response)
+
+          deadline = time.monotonic()+640
+          failures = 0
+          while time.monotonic() < deadline:
+              try:
+                  reply = request('update.php?mode=auto', True)
+                  state = reply['status']
+                  failures = 0
+              except (OSError, ValueError, KeyError):
+                  failures += 1
+                  if failures > 2:
+                      raise SystemExit('Update endpoint unavailable')
+                  time.sleep(10*failures)
+                  continue
+              if state in ('updated','cached','cron_only'):
+                  stats = request('api.php?stats=1')
+                  if not stats.get('count') or time.time()-stats.get('last_update',0) > 1800:
+                      raise SystemExit('No recent snapshot available')
+                  print('Verified catalog size:',stats['count'])
+                  break
+              if state == 'limited':
+                  print('Server cooldown active. Deferring to next scheduled run.')
+                  break
+              if state not in ('partial','busy'):
+                  raise SystemExit('Unexpected sync status')
+              time.sleep(6 if state=='busy' else 1)
+          else:
+              raise SystemExit('Time budget exceeded. The next run can resume.')
+          PY
