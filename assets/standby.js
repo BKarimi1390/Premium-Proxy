@@ -25,7 +25,7 @@ function createStandby(){
   }
   async function local(){
     if(!bundle){
-      const data=await json('assets/catalog.json?v=18.2');
+      const data=await json('assets/catalog.json?v=18.3');
       if(!bundle){
         bundle=data;
         snapshot={rows:data.rows,time:data.time};
@@ -42,11 +42,11 @@ function createStandby(){
   }
   async function sync(manual){
     await local();
-    if(!manual && Date.now()-checked<600000)return false;
+    if(!manual && Date.now()-checked<300000)return false;
     checked=Date.now();
     const rows=await json('https://raw.githubusercontent.com/BKarimi1390/Premium-Proxy/catalog/catalog.json');
     const time=rows?.[0]?.synced_at;
-    if(!Array.isArray(rows) || rows.length<snapshot.rows.length/2 || rows.length>5000 ||
+    if(!Array.isArray(rows) || rows.length<snapshot.rows.length*.75 || rows.length>5000 ||
        !Number.isInteger(time) || time<=snapshot.time || time<Date.now()/1000-7200 ||
        time>Date.now()/1000+30 || !rows.every(valid) || new Set(rows.map(r=>r.id)).size!==rows.length)return false;
     const known=new Map(bundle.rows.filter(r=>r.cc).map(r=>[r.host.toLowerCase(),r]));

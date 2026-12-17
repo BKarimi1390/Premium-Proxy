@@ -47,7 +47,12 @@ def collect():
     if path.exists():
         raise RuntimeError('Expected a clean checkout')
     result = subprocess.run(['php', 'update.php', '--force'], capture_output=True,
-                            timeout=400, check=True)
+                            timeout=400, check=False)
+    if result.returncode:
+        for line in result.stderr.decode(errors='replace').splitlines():
+            if line.startswith('Premium Proxies:'):
+                print(line[:170])
+        raise RuntimeError('Catalog download failed. Preserving the previous snapshot.')
     if json.loads(result.stdout)['status'] != 'updated':
         raise RuntimeError('Provider did not return a complete snapshot')
     return path.read_bytes()

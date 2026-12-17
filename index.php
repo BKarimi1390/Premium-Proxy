@@ -18,17 +18,27 @@ try {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?=$t['line1'].' '.$t['line2']?> | Premium Proxies</title>
 <meta name="description" content="<?=esc($t['intro'])?>">
-<link rel="icon" href="assets/mark.svg">
+<meta name="theme-color" content="#1653f4">
+<meta name="apple-mobile-web-app-title" content="Premium Proxies">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+<link rel="apple-touch-icon" sizes="120x120" href="assets/icons/icon-120.png">
+<link rel="apple-touch-icon" sizes="152x152" href="assets/icons/icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="assets/icons/icon-167.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" as="font" href="assets/<?=$lang==='fa'?'fa':'en'?>.woff2" crossorigin>
-<script src="assets/theme.js?v=18.2"></script>
-<link rel="stylesheet" href="assets/site.css?v=18.2">
-<link rel="stylesheet" href="assets/motion.css?v=18.2">
-<script src="assets/standby.js?v=18.2" defer></script>
-<script src="assets/site.js?v=18.2" defer></script>
-<script src="assets/motion.js?v=18.2" defer></script>
-<script src="assets/flight.js?v=18.2" defer></script>
-<link rel="stylesheet" href="assets/regions.css?v=18.2">
-<script src="assets/regions.js?v=18.2" defer></script>
+<script src="assets/theme.js?v=18.3"></script>
+<link rel="stylesheet" href="assets/site.css?v=18.3">
+<link rel="stylesheet" href="assets/motion.css?v=18.3">
+<script src="assets/standby.js?v=18.3" defer></script>
+<script src="assets/site.js?v=18.3" defer></script>
+<script src="assets/motion.js?v=18.3" defer></script>
+<script src="assets/flight.js?v=18.3" defer></script>
+<link rel="stylesheet" href="assets/regions.css?v=18.3">
+<script src="assets/regions.js?v=18.3" defer></script>
 </head>
 <body id="home" data-text="<?=esc(json_encode($t,JSON_UNESCAPED_UNICODE))?>">
 <header>
@@ -78,6 +88,11 @@ try {
     <div class="title">
         <h2><span id="heading"><?=$t['list']?></span> <span id="count"><?=num($result['total'])?></span></h2>
         <button id="refresh" class="btn" aria-label="<?=$t['refresh']?>"><?=icon('refresh-cw')?><span><?=$t['refresh']?></span></button>
+    </div>
+    <div id="sync-info" data-origin="<?=esc($sync['catalog'])?>">
+        <span id="sync-source"></span>
+        <time id="sync-time" dir="auto"></time>
+        <progress id="sync-progress" aria-label="<?=esc($t['syncing'])?>" hidden></progress>
     </div>
     <p id="sync-note" role="status" hidden></p>
     <div class="filters">

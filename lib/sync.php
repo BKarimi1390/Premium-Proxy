@@ -126,11 +126,15 @@ function collectPages(callable $fetch,array $old,array &$progress, int $budget):
                 $batch[]=$entry;
             }
         }
-        if(count($batch)!==$count)throw new RuntimeException('Invalid source record');
+        // A single malformed public link must not invalidate 80 healthy pages.
+        $rejected=$count-count($batch);
+        if($rejected>1 || ($count && !$batch))throw new RuntimeException('Invalid source page');
+        $progress['skipped']=($progress['skipped']??0)+$rejected;
         if($count && count($items)===$known)throw new RuntimeException('Source repeated a page');
         if(!$data['done'] && ($data['next']??null)!==$offset+$count)throw new RuntimeException('Inconsistent pagination');
         if($fetch==='fetchPage') updateDomainCountries($batch);
         if ($data['done']) {
+            if($progress['skipped']>max(1, count($items)*.02))throw new RuntimeException('Excess invalid records');
             if (!$items || count($items)<count($old)*.75) throw new RuntimeException('Unexpected drop in catalog size');
             return array_values($items);
         }

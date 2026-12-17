@@ -15,18 +15,33 @@ function notify(msg) {
   $('toast').hidden = false;
   toastTimer = setTimeout(()=> $('toast').hidden=true,3500);
 }
+let clockOffset=0;
+function setSource(origin){
+  const info=$('sync-info');
+  if(!info)return;
+  info.dataset.origin=origin||info.dataset.origin;
+  const labels={direct:t.directSync,github:t.mirrorSync,mirror:t.mirrorSync,starter:t.snapshot};
+  $('sync-source').textContent=labels[info.dataset.origin]||t.localSnapshot;
+}
+setSource();
 function tick() {
   const stamp=Number($('updated').dataset.time);
   if (!stamp) { $('updated').textContent='—'; return; }
-  const seconds=Math.max(0,Date.now()/1000-stamp);
+  const seconds=Math.max(0,(Date.now()+clockOffset)/1000-stamp);
   const [unit,n]=seconds<60?['second',1]:seconds<3600?['minute',60]:seconds<86400?['hour',3600]:['day',86400];
   const rtf=new Intl.RelativeTimeFormat(lang,{numeric:'auto',style:'short'});
   const date=new Date(stamp*1000);
   $('updated').textContent=seconds>86400*30?date.toLocaleDateString(lang):rtf.format(-Math.floor(seconds/n),unit);
-  $('updated').title=date.toLocaleString(lang);
+  const exact=date.toLocaleString(lang,{dateStyle:'short',timeStyle:'medium'});
+  $('updated').title=exact;
+  if($('sync-time')){
+    $('sync-time').dateTime=date.toISOString();
+    $('sync-time').textContent=exact;
+    $('sync-time').title=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  }
 }
 tick();
-setInterval(tick,30000);
+setInterval(tick,10000);
 function toggleTheme(){
   root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';
   store('theme',root.dataset.theme);
@@ -76,6 +91,7 @@ function widgets(){
 }
 function updateStats(data){
   cards.dataset.size=data.count;
+  setSource(data.sync?.catalog);
   if(!running) showState(data.sync);
   $('total').textContent=format(data.count);
   $('nations').textContent=format(data.countries);
@@ -191,9 +207,9 @@ $('reset').onclick=()=>reset(false);
 // The server owns the clock, checkpoint and lock. Tabs can leave or join a sync.
 let running=false, nextTimer, checking=false;
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function plan(seconds=60){
+function plan(seconds=20){
   clearTimeout(nextTimer);
-  nextTimer=setTimeout(checkSource,Math.max(3,Math.min(seconds,60))*1000);
+  nextTimer=setTimeout(checkSource,Math.max(3,Math.min(seconds,20))*1000);
 }
 function showState(sync,progress=false,error=''){
   const available=Number(cards.dataset.size)>0;
@@ -206,6 +222,14 @@ function showState(sync,progress=false,error=''){
   status.querySelector('span').textContent=progress?t.syncing:!available?t.offline:
       (error || sync?.stale)?t.savedData:t.online;
   const count=sync?.received;
+  const meter=$('sync-progress');
+  if(meter){
+    meter.hidden=!progress;
+    if(progress && count && sync.expected){
+      meter.max=Math.max(sync.expected,count+1);
+      meter.value=count;
+    }else meter.removeAttribute('value');
+  }
   note.textContent=error || (progress ? (count ? format(count)+' '+t.received : t.syncing) : '');
   note.hidden=!note.textContent;
   if(!available && error)$('empty').querySelector('p').textContent=error;
@@ -219,15 +243,21 @@ async function requestSync(url,post=false){
     const response=await fetch(url,options);
     const data=await response.json();
     if(!response.ok && !data.sync)throw Error('Server error');
+    if(data.sync?.server_time){
+      clockOffset=data.sync.server_time*1000-Date.now();
+      tick();
+    }
     return data;
   }finally{clearTimeout(timer)}
 }
 async function applyUpdate(data,manual=false){
   const changed=Number($('updated').dataset.time)!==data.last_update ||
                 Number(cards.dataset.size)!==data.count;
-  if(data.count && (changed || manual) && !cards.hasAttribute('aria-busy')){
-    await load(false,true);
+  if(data.count && (changed || manual)){
+    if(cards.hasAttribute('aria-busy'))return false;
+    return await load(false,true);
   }
+  return !changed;
 }
 async function useStandby(manual){
   if(!standby)return false;
@@ -260,9 +290,9 @@ async function refresh(manual=true){
       if(status==='busy'||status==='partial'){
         continuing=true;
         showState(state,true);
-        if(data.count && !Number(cards.dataset.size)) await applyUpdate(data);
+        if(data.count && (!Number(cards.dataset.size) || data.last_update>Number($('updated').dataset.time)))await applyUpdate(data);
         if(document.hidden || !navigator.onLine){delay=5; break}
-        await pause(status==='busy'?5000:600);
+        await pause(status==='busy'?2500:150);
         if(document.hidden){delay=5;break}
         continue;
       }
@@ -271,7 +301,9 @@ async function refresh(manual=true){
         await applyUpdate(data);
         delay=state.retry_after||60;
       }else if(['cached','updated','cron_only'].includes(status)){
-        await applyUpdate(data,manual);
+        const applied=await applyUpdate(data,manual && status!=='cached');
+        if(!applied){error=t.waiting;delay=3;break}
+        if(state.stale && status==='updated'){message=t.savedData;break}
         message=status==='cron_only'?t.cron:status==='cached'&&!continuing?t.cached:t.refreshed;
       }else throw Error('Sync failed');
       break;
@@ -296,7 +328,8 @@ async function checkSource(){
     if(!sync)throw Error('No sync metadata');
     const recovering=!!standby?.active;
     if(data.count)standby?.reset();
-    await applyUpdate(data,recovering);
+    const applied=await applyUpdate(data,recovering);
+    if(!applied && data.count){plan(3);return}
     if(running)return;
     if(sync.web_enabled && sync.writable!==false && sync.next_in===0){
       await refresh(false);

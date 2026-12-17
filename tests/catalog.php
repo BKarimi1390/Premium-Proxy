@@ -107,3 +107,12 @@ try{
 }catch(RuntimeException $e){$caught=true;}
 verify($caught,'Reject a repeated provider page');
 verify(!checkedMirror($raw,0,3,10010),'Reject mirror with more than a quarter missing');
+$progress=[];
+$oneBad=collectPages(fn()=>['done'=>true,'html'=>$sample.'<article data-card data-id="7">broken</article>'],[],$progress,4);
+verify(count($oneBad)===1 && $progress['skipped']===1,'Isolate one invalid link without losing a healthy page');
+$progress=[];
+try{
+    collectPages(fn()=>['done'=>true,'html'=>$sample.str_repeat('<article data-card>broken</article>',2)],[],$progress,4);
+    $caught=false;
+}catch(RuntimeException $e){$caught=true;}
+verify($caught,'Reject pages with several invalid records');

@@ -15,7 +15,11 @@ online|فهرست به‌روز است|Catalog up to date|Список обно�
 setup|دریافت خودکار فهرست شروع می‌شود. اولین پروکسی‌ها به‌زودی نمایش داده می‌شوند.|The first proxies will appear as the automatic download starts.|Первые прокси появятся после начала автоматической загрузки.|自动下载开始后将显示首批代理。
 savedData|آخرین فهرست ذخیره‌شده|Last saved list|Сохранённый список|已保存的列表
 received|پروکسی دریافت شد|proxies received|прокси получено|个代理已接收
-cached|فهرست در یک دقیقهٔ گذشته به‌روز شده است.|Updated within the last minute.|Список обновлён менее минуты назад.|列表已在一分钟内更新。
+cached|فهرست در ۳۰ ثانیهٔ گذشته به‌روز شده است.|Updated in the last 30 seconds.|Обновлено за последние 30 секунд.|列表已在最近 30 秒内更新。
+snapshot|فهرست همراه سایت|Bundled list|Начальный список|初始列表
+localSnapshot|فهرست ذخیره‌شده|Saved list|Сохранённый список|已存列表
+directSync|دریافت مستقیم|Direct sync|Прямая загрузка|直接同步
+mirrorSync|دریافت از گیت‌هاب|GitHub sync|Через GitHub|GitHub 同步
 waiting|دریافت متوقف شد. تلاش دوباره به‌صورت خودکار انجام می‌شود.|Download paused. Retrying automatically.|Загрузка приостановлена. Повторим автоматически.|下载已暂停，将自动重试。
 cron|دریافت از منبع با زمان‌بندی سرور انجام می‌شود.|Source sync is scheduled on the server.|Синхронизация запланирована на сервере.|服务器已配置定时同步。
 standby|حالت پشتیبان فعال است. فهرست در مرورگر نمایش داده می‌شود.|Backup mode. The browser is displaying the list.|Резервный режим. Список открыт в браузере.|已启用备用模式，正在浏览器中显示列表。
