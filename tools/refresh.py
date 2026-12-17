@@ -36,7 +36,7 @@ def stats():
 
 
 def recent(data, max_age=600):
-    return (data.get('count', 0) > 0 and data['sync'].get('catalog') in ('direct', 'github')
+    return (data.get('count', 0) > 0 and data['sync'].get('catalog') in ('direct', 'github', 'mirror')
             and 0 <= time.time() - data.get('last_update', 0) <= max_age)
 
 

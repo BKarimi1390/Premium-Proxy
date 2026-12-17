@@ -8,14 +8,14 @@
 <meta name="description" content="<?=esc($t['intro'])?>">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" as="font" href="assets/<?=$lang==='fa'?'fa':'en'?>.woff2" crossorigin>
-<script src="assets/theme.js?v=18"></script>
-<link rel="stylesheet" href="assets/site.css?v=18">
-<link rel="stylesheet" href="assets/motion.css?v=18">
-<script src="assets/site.js?v=18" defer></script>
-<script src="assets/motion.js?v=18" defer></script>
-<script src="assets/flight.js?v=18" defer></script>
-<link rel="stylesheet" href="assets/regions.css?v=18">
-<script src="assets/regions.js?v=18" defer></script>
+<script src="assets/theme.js?v=18.1"></script>
+<link rel="stylesheet" href="assets/site.css?v=18.1">
+<link rel="stylesheet" href="assets/motion.css?v=18.1">
+<script src="assets/site.js?v=18.1" defer></script>
+<script src="assets/motion.js?v=18.1" defer></script>
+<script src="assets/flight.js?v=18.1" defer></script>
+<link rel="stylesheet" href="assets/regions.css?v=18.1">
+<script src="assets/regions.js?v=18.1" defer></script>
 </head>
 <body id="home" data-text="<?=esc(json_encode($t,JSON_UNESCAPED_UNICODE))?>">
 <header>

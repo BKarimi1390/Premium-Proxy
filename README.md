@@ -4,7 +4,7 @@
 
 فهرست فارسی پروکسی‌های تلگرام برای کاربران ایران. دستگاه و کشور را انتخاب کنید، پینگ‌های گزارش‌شده از ایران را مقایسه کنید و لینک دلخواه را در تلگرام باز کنید.
 
-[**دانلود مستقیم بستهٔ cPanel نسخهٔ ۱۸**](https://raw.githubusercontent.com/BKarimi1390/Premium-Proxy/v18.0.0/downloads/Premium-Proxies-v18-cPanel.zip) · [راهنمای انتشار](https://github.com/BKarimi1390/Premium-Proxy/releases/tag/v18.0.0)
+[**دانلود مستقیم بستهٔ cPanel نسخهٔ ۱۸٫۱**](https://raw.githubusercontent.com/BKarimi1390/Premium-Proxy/v18.1.0/downloads/Premium-Proxies-v18.1-cPanel.zip) · [راهنمای انتشار](https://github.com/BKarimi1390/Premium-Proxy/releases/tag/v18.1.0)
 
 برای ارتقا از نسخه‌های ۱۴ تا ۱۷ از هاست پشتیبان بگیرید. فایل ZIP را در پوشهٔ سایت Extract کنید و فایل فعلی `data/proxies.json` را نگه دارید. برای سایت [matora.ir/proxy](https://matora.ir/proxy/) فایل index.php باید در مسیر public_html/proxy باشد. بستهٔ cPanel فهرست عمومی اولیه را همراه دارد و همان ابتدا قابل نمایش است.
 
@@ -14,9 +14,11 @@
 
 ۲. PHP نسخهٔ ۸٫۱ به بالا، OpenSSL و امکان نوشتن PHP در `data` را بررسی کنید. همگام‌سازی مستقیم از cURL یا در صورت نبود آن از HTTPS با `allow_url_fopen` استفاده می‌کند.
 
-۳. در [وضعیت نصب](https://matora.ir/proxy/api.php?stats=1) مقدار `sync.version` باید ۱۸ باشد. مقدار `sync.catalog` برابر `starter` یعنی فهرست اولیه فعال است. پس از دریافت کامل، به `direct` یا `github` تغییر می‌کند. اگر `sync.writable` برابر false باشد، مالکیت و دسترسی پوشهٔ data را بررسی کنید.
+۳. در [وضعیت نصب](https://matora.ir/proxy/api.php?stats=1) مقدار `sync.version` باید ۱۸ باشد. مقدار `sync.catalog` برابر `starter` یعنی فهرست اولیه فعال است. پس از دریافت کامل، به `direct`، `mirror` یا `github` تغییر می‌کند. نسخهٔ کامل در `sync.release` برابر `18.1.0` است. اگر `sync.writable` برابر false باشد، مالکیت و دسترسی پوشهٔ data را بررسی کنید.
 
 ## به‌روزرسانی فهرست
+
+اگر گیت‌هاب نتواند به هاست وصل شود، گردش کار فهرست عمومی ProxyBolt را در شاخهٔ [catalog](https://github.com/BKarimi1390/Premium-Proxy/tree/catalog) منتشر می‌کند. هاست هنگام اولین دریافت یا خرابی منبع، این فهرست را با HTTPS می‌خواند. فهرست قدیمی‌تر از دو ساعت یا قدیمی‌تر از نسخهٔ محلی پذیرفته نمی‌شود. در صورت قطع کامل ارتباط، آخرین دادهٔ موجود روی هاست نمایش داده می‌شود.
 
 - سایت [matora.ir/proxy](https://matora.ir/proxy/) با [GitHub Actions](https://github.com/BKarimi1390/Premium-Proxy/actions/workflows/refresh.yml) هر ۱۵ دقیقه برای به‌روزرسانی بررسی می‌شود. در صفحهٔ Actions، گزینهٔ Run workflow نیز در دسترس است.
 - وقتی سایت در مرورگر باز است، برنامه هر دقیقه وضعیت سرور را می‌خواند. اگر از آخرین دریافت ۱۰ دقیقه گذشته باشد یا دریافت قبلی نیمه‌کاره باشد، همگام‌سازی شروع یا از سر گرفته می‌شود.
@@ -33,7 +35,7 @@
 
 اگر هاست به ProxyBolt وصل نشود، گردش کار می‌تواند خودش فهرست عمومی را بگیرد و به همان نصب بفرستد. سایت فقط دادهٔ دارای گواهی GitHub Actions را با بررسی مخزن، گردش کار، شاخه، زمان و هش محتوا می‌پذیرد. هیچ رمز cPanel در مخزن نیاز نیست. دریافت نیازمند دسترسی گیت‌هاب به HTTPS سایت و افزونهٔ OpenSSL است. توضیحات کلیدها و محدودیت‌ها در [راهنما](README-fa.txt) آمده است.
 
-## امکانات نسخهٔ ۱۸
+## امکانات نسخهٔ ۱۸٫۱
 
 - رفع وابستگی مرورگر به مسیر update.php با ارسال درخواست دستی و خودکار به api.php
 - فهرست اولیهٔ همراه ZIP، حفظ آخرین فهرست معتبر و اعلام خطای نوشتن یا ارتباط

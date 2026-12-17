@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/catalog.php';
+require_once __DIR__.'/mirror.php';
 
 const SOURCE='https://proxybolt.link/api/proxies';
 const PAGE_INTERVAL=1.6;
@@ -150,18 +151,28 @@ function syncNow(string $mode='auto'): string {
         $progress=pendingSync();
         try { [$previous,$stats]=catalog(); } catch(Throwable) { $previous=$stats=[]; }
         if(!$progress && $previous && isFresh((int)$stats['last_update'],$mode,time())) return 'cached';
+        $baseline=$stats;
+        if(!$previous && is_file(STARTER)){
+            try{[, $baseline]=catalog(STARTER);}catch(Throwable $e){}
+        }
+        // Keep the first view fast on hosts with restricted outbound access.
+        $triedMirror=!$progress && !$previous && $mode!=='force';
+        if($triedMirror && tryMirror($baseline))return 'updated';
         $progress['started']??=time();
         try {
             $items=collectPages('fetchPage',$previous,$progress,PHP_SAPI==='cli'?360:6);
         } catch(SourceLimited $e) {
+            if(!$triedMirror && tryMirror($baseline))return 'updated';
             saveCatalog($progress,CHECKPOINT);
             return 'limited';
         } catch(TemporaryFailure $e) {
+            if(!$triedMirror && tryMirror($baseline))return 'updated';
             // Save completed pages but never replace a good snapshot on network failure.
             saveCatalog($progress,CHECKPOINT);
             file_put_contents(COOLDOWN,(string)(time()+60));
             throw $e;
         } catch(Throwable $e) {
+            if(!$triedMirror && tryMirror($baseline))return 'updated';
             if(is_file(CHECKPOINT)) unlink(CHECKPOINT);
             file_put_contents(COOLDOWN,(string)(time()+60));
             throw $e;

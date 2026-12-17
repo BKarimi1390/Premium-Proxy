@@ -85,3 +85,9 @@ if(is_file(STARTER)){
     [$initial,$state]=catalog(STARTER);
     verify(count($initial)>0 && $state['last_update']>0,'Installed snapshot is readable');
 }
+$mirrorRows=[['synced_at'=>10000]+$example,$second];
+$raw=json_encode($mirrorRows);
+verify(count(checkedMirror($raw,0,2,10010))===2,'Accept fresh public mirror');
+verify(!checkedMirror($raw,10001,2,10010) && !checkedMirror($raw,0,2,20000),'Reject old mirror and rollback');
+verify(!checkedMirror($raw,0,5,10010) && !checkedMirror('[]',0,0,10010),'Reject short mirror');
+verify(!checkedMirror(json_encode([$mirrorRows[0],$mirrorRows[0]]),0,1,10010),'Reject duplicate records');

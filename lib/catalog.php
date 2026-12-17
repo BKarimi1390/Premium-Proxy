@@ -38,7 +38,7 @@ function syncStatus(array $stats): array {
     $cronOnly=getenv('PP_CRON_ONLY')==='1';
     return [
         'source'=>'ProxyBolt',
-        'version'=>18,
+        'version'=>18,'release'=>'18.1.0',
         'catalog'=>$stats['origin']??'empty',
         'writable'=>is_writable(dirname(FILE_POOL)),
         'https'=>httpsTransport(),
@@ -152,7 +152,7 @@ function indexCatalog(array $rows, int $time): array {
         }
         $index[$row['id']]=$row;
     }
-    $stats['origin']=!$index?'empty':(!$time?'partial':(($rows[0]['via']??'')==='github'?'github':'direct'));
+    $stats['origin']=!$index?'empty':(!$time?'partial':(in_array($rows[0]['via']??'',['github','mirror'],true)?$rows[0]['via']:'direct'));
     $stats['count']=count($index);
     $stats['avg_ir']=$samples ? round($sum/$samples) : null;
     $stats['countries']=count($countries);
