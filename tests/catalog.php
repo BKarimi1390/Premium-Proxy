@@ -41,7 +41,7 @@ verify($caught,'Reject empty replacement');
 verify(!isFresh(0,'auto',1000),'An empty install starts immediately');
 verify(isFresh(990,'manual',1000),'Coalesce rapid manual requests');
 verify(!isFresh(930,'manual',1000) && isFresh(930,'auto',1000),'Manual refresh before the automatic interval');
-verify(!isFresh(400,'auto',1000),'Automatic refresh is due after ten minutes');
+verify(!isFresh(700,'auto',1000),'Automatic refresh is due after five minutes');
 verify(!isFresh(999,'force',1000),'CLI can request an immediate update');
 $progress=[];
 verify(collectPages(function(){throw new Exception('no network expected');},[],$progress,0)===null,'Expired request budget');
@@ -91,3 +91,19 @@ verify(count(checkedMirror($raw,0,2,10010))===2,'Accept fresh public mirror');
 verify(!checkedMirror($raw,10001,2,10010) && !checkedMirror($raw,0,2,20000),'Reject old mirror and rollback');
 verify(!checkedMirror($raw,0,5,10010) && !checkedMirror('[]',0,0,10010),'Reject short mirror');
 verify(!checkedMirror(json_encode([$mirrorRows[0],$mirrorRows[0]]),0,1,10010),'Reject duplicate records');
+
+verify(isFresh(701,'auto',1000) && !isFresh(700,'auto',1000),'Five-minute automatic boundary');
+verify(isFresh(971,'manual',1000) && !isFresh(970,'manual',1000),'Thirty-second manual boundary');
+$pending=[];
+$paused=collectPages(function(){throw new TemporaryFailure('provider timeout');},[],$pending,8);
+verify($paused===null && $pending['transient']===1,'First transport interruption yields without replacing data');
+$pending['requested']=0;
+$retried=collectPages(fn()=>['done'=>true,'html'=>$sample],[],$pending,8);
+verify(count($retried)===1 && !isset($pending['transient']),'Resume a transient failure at the same offset');
+$pending=['items'=>[5=>$rows[0]],'page'=>1,'offset'=>1];
+try{
+    collectPages(fn()=>['done'=>true,'html'=>$sample],[],$pending,8);
+    $caught=false;
+}catch(RuntimeException $e){$caught=true;}
+verify($caught,'Reject a repeated provider page');
+verify(!checkedMirror($raw,0,3,10010),'Reject mirror with more than a quarter missing');

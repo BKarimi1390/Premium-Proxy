@@ -4,7 +4,8 @@ require_once __DIR__.'/catalog.php';
 require_once __DIR__.'/mirror.php';
 
 const SOURCE='https://proxybolt.link/api/proxies';
-const PAGE_INTERVAL=1.6;
+// 15 records/page. Keep a single sequential stream below 60 requests/min.
+const PAGE_INTERVAL=1.15;
 class SourceLimited extends RuntimeException {}
 class TemporaryFailure extends RuntimeException {}
 
@@ -14,7 +15,7 @@ function fetchPage(int $offset): array {
     if(httpsTransport()==='streams'){
         $context=stream_context_create(['http'=>[
             'timeout'=>10,'follow_location'=>0,'ignore_errors'=>true,
-            'header'=>"Accept: application/json\r\nUser-Agent: PremiumProxies/18.0\r\nConnection: close"
+            'header'=>"Accept: application/json\r\nUser-Agent: PremiumProxies/18.3\r\nConnection: close"
         ],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
         $data=@file_get_contents($url,false,$context,0,1500001);
         $headers=$http_response_header??[];
@@ -31,12 +32,15 @@ function fetchPage(int $offset): array {
             throw new TemporaryFailure('Source unavailable over HTTPS');
         return json_decode($data,true,16,JSON_THROW_ON_ERROR);
     }
-    $curl=curl_init($url);
+    // Reuse the TLS session and keep-alive connection between source pages.
+    static $curl=null;
+    if(!$curl)$curl=curl_init();
+    curl_setopt($curl,CURLOPT_URL,$url);
     $buffer='';
     $delay=300;
     curl_setopt_array($curl,[
         CURLOPT_HTTPHEADER=>['Accept: application/json'],
-        CURLOPT_USERAGENT=>'PremiumProxies/18.0',
+        CURLOPT_USERAGENT=>'PremiumProxies/18.3',
         CURLOPT_CONNECTTIMEOUT=>4, CURLOPT_TIMEOUT=>10,
         CURLOPT_HEADERFUNCTION=>static function($ch,$line)use(&$delay){
             if (stripos($line,'Retry-After:')===0) {
@@ -91,30 +95,45 @@ function collectPages(callable $fetch,array $old,array &$progress, int $budget):
     $offset=$progress['offset']??0;
     for($page=$progress['page']??0;$page<200;$page++){
         $wait=($progress['requested']??0)+PAGE_INTERVAL-microtime(true);
-        if($wait>0) usleep((int)($wait*1e6));
+        // Don't sleep just to yield a checkpoint to the next HTTP request.
+        if(microtime(true)-$start+max(0,$wait)>=$budget)return null;
+        if($wait>0) usleep((int)ceil($wait*1e6));
         if (microtime(true)-$start>=$budget) return null;
         $progress['requested']=microtime(true);
-        $data=$fetch($offset);
+        try{
+            $data=$fetch($offset);
+            unset($progress['transient']);
+        }catch(TemporaryFailure $e){
+            // Only retry temporary transport errors. Never retry a 429 here.
+            $tries=($progress['transient']??0)+1;
+            $progress['transient']=$tries;
+            if($tries>1)throw $e;
+            if($budget<20)return null;
+            usleep(1500000);
+            $progress['requested']=microtime(true);
+            $data=$fetch($offset);
+            unset($progress['transient']);
+        }
         if (!is_string($data['html']??null) || !is_bool($data['done']??null))
             throw new RuntimeException('Invalid source page');
         $count=preg_match_all('~<article\b[^>]*data-card[^>]*>.*?</article>~s',$data['html'],$cards);
         if (!$count && (!$data['done'] || trim($data['html'])!=='')) throw new RuntimeException('Unexpected empty page');
-        $accepted=0;
         $batch=[];
+        $known=count($items);
         foreach($cards[0] as $html){
             if($entry=sourceCard($html)){
                 $items[$entry['id']]=$entry;
-                $accepted++;
                 $batch[]=$entry;
             }
         }
-        if ($accepted < $count*.8) throw new RuntimeException('Too many invalid records');
+        if(count($batch)!==$count)throw new RuntimeException('Invalid source record');
+        if($count && count($items)===$known)throw new RuntimeException('Source repeated a page');
+        if(!$data['done'] && ($data['next']??null)!==$offset+$count)throw new RuntimeException('Inconsistent pagination');
         if($fetch==='fetchPage') updateDomainCountries($batch);
         if ($data['done']) {
-            if (!$items || count($items)<count($old)*.5) throw new RuntimeException('Unexpected drop in catalog size');
+            if (!$items || count($items)<count($old)*.75) throw new RuntimeException('Unexpected drop in catalog size');
             return array_values($items);
         }
-        if (($data['next']??null)!==$offset+$count) throw new RuntimeException('Inconsistent pagination');
         $offset=$data['next'];
         $progress['items']=$items;
         $progress['offset']=$offset;
@@ -155,24 +174,25 @@ function syncNow(string $mode='auto'): string {
         if(!$previous && is_file(STARTER)){
             try{[, $baseline]=catalog(STARTER);}catch(Throwable $e){}
         }
-        // Keep the first view fast on hosts with restricted outbound access.
-        $triedMirror=!$progress && !$previous && $mode!=='force';
-        if($triedMirror && tryMirror($baseline))return 'updated';
+        // One fresh HTTPS snapshot can replace dozens of page requests.
+        // Old snapshots are useful only if a direct refresh fails.
+        $triedMirror=(!$progress || !empty($progress['transient'])) && $mode!=='force' && getenv('GITHUB_ACTIONS')!=='true';
+        if($triedMirror && tryMirror($baseline,SYNC_INTERVAL))return 'updated';
         $progress['started']??=time();
         try {
-            $items=collectPages('fetchPage',$previous,$progress,PHP_SAPI==='cli'?360:6);
+            $items=collectPages('fetchPage',$previous,$progress,PHP_SAPI==='cli'?360:8);
         } catch(SourceLimited $e) {
-            if(!$triedMirror && tryMirror($baseline))return 'updated';
+            if($mode!=='force' && tryMirror($baseline))return 'updated';
             saveCatalog($progress,CHECKPOINT);
             return 'limited';
         } catch(TemporaryFailure $e) {
-            if(!$triedMirror && tryMirror($baseline))return 'updated';
+            if($mode!=='force' && tryMirror($baseline))return 'updated';
             // Save completed pages but never replace a good snapshot on network failure.
             saveCatalog($progress,CHECKPOINT);
             file_put_contents(COOLDOWN,(string)(time()+60));
             throw $e;
         } catch(Throwable $e) {
-            if(!$triedMirror && tryMirror($baseline))return 'updated';
+            if($mode!=='force' && tryMirror($baseline))return 'updated';
             if(is_file(CHECKPOINT)) unlink(CHECKPOINT);
             file_put_contents(COOLDOWN,(string)(time()+60));
             throw $e;
@@ -180,6 +200,11 @@ function syncNow(string $mode='auto'): string {
         if($items===null) {
             saveCatalog($progress,CHECKPOINT);
             return 'partial';
+        }
+        if(count($items)<($baseline['count']??0)*.75){
+            if(is_file(CHECKPOINT))@unlink(CHECKPOINT);
+            file_put_contents(COOLDOWN,(string)(time()+60));
+            throw new RuntimeException('Incomplete catalog');
         }
         $items[0]['synced_at']=time();
         saveCatalog($items,FILE_POOL);

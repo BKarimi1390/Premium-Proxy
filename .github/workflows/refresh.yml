@@ -1,7 +1,7 @@
 name: Refresh matora.ir proxy catalog
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '2-59/5 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -24,4 +24,6 @@ jobs:
           php tests/catalog.php
           php tests/proof.php
       - name: Refresh https://matora.ir/proxy/ and verify the resulting snapshot
+        env:
+          PP_DNS_LOOKUP: '0'
         run: python3 tools/refresh.py

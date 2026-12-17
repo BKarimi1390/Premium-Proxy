@@ -10,9 +10,9 @@ const STARTER = __DIR__.'/starter.json';
 const FILE_POOL = __DIR__.'/../data/proxies.json';
 const CHECKPOINT = __DIR__.'/../data/progress.json';
 const COOLDOWN = __DIR__.'/../data/retry.txt';
-const SYNC_INTERVAL = 600;
-const MANUAL_INTERVAL = 60;
-const RESUME_WINDOW = 1800;
+const SYNC_INTERVAL = 300;
+const MANUAL_INTERVAL = 30;
+const RESUME_WINDOW = 600;
 
 function isCatalogList(array $rows): bool {
     return !$rows || array_keys($rows)===range(0,count($rows)-1);
@@ -40,19 +40,24 @@ function syncStatus(array $stats): array {
     $stamp=(int)($stats['last_update']??0);
     $age=max(0,time()-$stamp);
     $cronOnly=getenv('PP_CRON_ONLY')==='1';
+    $pending=count($progress['items']??[]);
+    $startNow=$progress || ($stats['origin']??'')==='starter';
     return [
         'source'=>'ProxyBolt',
-        'version'=>18,'release'=>'18.2.0',
+        'version'=>18,'release'=>'18.3.0',
+        'server_time'=>time(),
         'catalog'=>$stats['origin']??'empty',
         'writable'=>is_writable(dirname(FILE_POOL)),
         'https'=>httpsTransport(),
         'web_enabled'=>!$cronOnly,
         'interval'=>SYNC_INTERVAL,
         'retry_after'=>$retry,
-        'received'=>count($progress['items']??[]),
+        'received'=>$pending,
+        'started'=>(int)($progress['started']??0),
+        'expected'=>($stats['origin']??'')==='partial'?0:($stats['count']??0),
         'in_progress'=>!empty($progress),
-        'next_in'=>max($retry,($progress || ($stats['origin']??'')==='starter') ? 0 : SYNC_INTERVAL-$age),
-        'manual_in'=>max($retry,($progress || ($stats['origin']??'')==='starter') ? 0 : MANUAL_INTERVAL-$age),
+        'next_in'=>max($retry,$startNow ? 0 : SYNC_INTERVAL-$age),
+        'manual_in'=>max($retry,$startNow ? 0 : MANUAL_INTERVAL-$age),
         'stale'=>($stats['origin']??'')==='starter' || !$stamp || $age>=SYNC_INTERVAL*2
     ];
 }

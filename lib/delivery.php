@@ -30,7 +30,7 @@ if(!flock($lock,LOCK_EX|LOCK_NB))finishDelivery(409,'busy');
 try{
     try{[, $stats]=catalog();}catch(Throwable $e){$stats=[];}
     if(($stats['last_update']??0)>=$stamp)finishDelivery(200,'cached');
-    if(count($items)<($stats['count']??0)*.5)finishDelivery(422,'drop');
+    if(count($items)<($stats['count']??0)*.75)finishDelivery(422,'drop');
     $items[0]['via']='github';
     saveCatalog($items,FILE_POOL);
     if(is_file(CHECKPOINT))@unlink(CHECKPOINT);

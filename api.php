@@ -4,13 +4,17 @@ if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
     else require __DIR__.'/lib/refresh.php';
     exit;
 }
-require __DIR__.'/lib/view.php';
-header('Content-Type: application/json; charset=utf-8');
-if (isset($_GET['stats'])) {
-    // Bootstrap and recovery must be discoverable even before the first import.
-    echo json_encode(['ok'=>true,'ready'=>(bool)$stats['count'],'sync'=>$sync]+$stats,JSON_UNESCAPED_SLASHES);
+if(isset($_GET['stats'])){
+    // Polling does not need labels, card markup, filters or a full sort.
+    require_once __DIR__.'/lib/catalog.php';
+    securePage();
+    header('Content-Type: application/json; charset=utf-8');
+    [, $stats]=visibleCatalog();
+    echo json_encode(['ok'=>true,'ready'=>(bool)$stats['count'],'sync'=>syncStatus($stats)]+$stats,JSON_UNESCAPED_SLASHES);
     exit;
 }
+require __DIR__.'/lib/view.php';
+header('Content-Type: application/json; charset=utf-8');
 if (!$stats['count']) {
     http_response_code(503);
     echo json_encode(['ok'=>false,'sync'=>$sync]);
