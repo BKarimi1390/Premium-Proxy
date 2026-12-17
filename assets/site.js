@@ -120,7 +120,7 @@ async function load(append=false, preserve=false){
   widgets();
   const timer=setTimeout(()=>controller.abort(),15000);
   try{
-    const response=await fetch('api.php?'+params,{signal:controller.signal});
+    const response=await fetch('api.php?'+params,{signal:controller.signal,cache:'no-store'});
     if(!response.ok)throw Error('catalog');
     const data=await response.json();
     if(controller!==request)return false;
@@ -184,6 +184,8 @@ function plan(seconds=60){
 }
 function showState(sync,progress=false,error=''){
   const available=Number(cards.dataset.size)>0;
+  if(!progress && sync?.writable===false)error=t.storage;
+  else if(!progress && sync?.catalog==='starter' && !error)error=t.starter;
   const status=$('status'), note=$('sync-note');
   status.classList.toggle('off',!progress && !!(error || sync?.stale || !available));
   status.classList.toggle('working',progress);
@@ -226,7 +228,7 @@ async function refresh(manual=true){
     while(true){
       // Follow-up requests must not start another manual refresh after a peer finishes.
       const mode=manual&&!continuing?'manual':'auto';
-      const data=await requestSync('update.php?mode='+mode,true);
+      const data=await requestSync('api.php?mode='+mode,true);
       state=data.sync;
       if(!state)throw Error('Unexpected response');
       const status=data.status;
@@ -239,8 +241,9 @@ async function refresh(manual=true){
         if(document.hidden){delay=5;break}
         continue;
       }
-      if(status==='limited'||status==='failed'){
-        error=status==='limited'?t.limited:t.waiting;
+      if(['limited','failed','storage','disabled'].includes(status)){
+        error=({limited:t.limited,storage:t.storage,disabled:t.disabled})[status]||t.sourceError;
+        await applyUpdate(data);
         delay=state.retry_after||60;
       }else if(['cached','updated','cron_only'].includes(status)){
         await applyUpdate(data,manual);
@@ -268,10 +271,10 @@ async function checkSource(){
     if(!sync)throw Error('No sync metadata');
     await applyUpdate(data);
     if(running)return;
-    if(sync.web_enabled && sync.next_in===0){
+    if(sync.web_enabled && sync.writable!==false && sync.next_in===0){
       await refresh(false);
     }else{
-      showState(sync,false,sync.retry_after?t.waiting:'');
+      showState(sync,false,sync.retry_after?(sync.https==='none'?t.disabled:t.sourceError):'');
       plan(sync.next_in||60);
     }
   }catch{if(!running){showState(null,false,t.waiting);plan(30)}}

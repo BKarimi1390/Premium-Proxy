@@ -18,6 +18,10 @@ received|پروکسی دریافت شد|proxies received|прокси получ
 cached|فهرست در یک دقیقهٔ گذشته به‌روز شده است.|Updated within the last minute.|Список обновлён менее минуты назад.|列表已在一分钟内更新。
 waiting|دریافت متوقف شد. تلاش دوباره به‌صورت خودکار انجام می‌شود.|Download paused. Retrying automatically.|Загрузка приостановлена. Повторим автоматически.|下载已暂停，将自动重试。
 cron|دریافت از منبع با زمان‌بندی سرور انجام می‌شود.|Source sync is scheduled on the server.|Синхронизация запланирована на сервере.|服务器已配置定时同步。
+starter|فهرست اولیهٔ نصب نمایش داده می‌شود. دریافت فهرست تازه خودکار است.|Showing the bundled list while waiting for the first sync.|Показан стартовый список до первого обновления.|正在显示初始列表，等待首次同步。
+storage|ذخیرهٔ فهرست ممکن نیست. مدیر سایت دسترسی نوشتن پوشهٔ data و فضای هاست را بررسی کند.|Cannot save updates. Check data folder permissions and disk space.|Проверьте права на запись в data и свободное место.|请检查 data 目录的写入权限和磁盘空间。
+disabled|دسترسی HTTPS در PHP غیرفعال است. فهرست ذخیره‌شده نمایش داده می‌شود.|PHP HTTPS access is disabled. Showing saved data.|HTTPS в PHP отключён. Показан сохранённый список.|PHP 的 HTTPS 已禁用，显示已存列表。
+sourceError|ارتباط هاست با منبع برقرار نشد. آخرین فهرست موجود حفظ شده و دریافت دوباره امتحان می‌شود.|Source unavailable. Keeping the last list and retrying automatically.|Источник недоступен. Список сохранён, повторим позже.|暂时无法访问来源，保留上次列表，稍后重试。
 offline|فهرست در دسترس نیست|Catalog unavailable|Список недоступен|列表不可用
 line1|پروکسی تلگرام|Telegram proxies|Прокси Telegram|Telegram 代理
 line2|پرسرعت و رایگان|Fast and free|Быстро и бесплатно|快速且免费

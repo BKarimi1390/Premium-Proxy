@@ -6,12 +6,19 @@ require_once __DIR__.'/geo.php';
 const PAGE = 12;
 const DEVICES = ['android','ios','desktop'];
 const LANGS = ['fa'=>'فارسی', 'en'=>'English', 'ru'=>'Русский', 'zh'=>'中文'];
+const STARTER = __DIR__.'/starter.json';
 const FILE_POOL = __DIR__.'/../data/proxies.json';
 const CHECKPOINT = __DIR__.'/../data/progress.json';
 const COOLDOWN = __DIR__.'/../data/retry.txt';
 const SYNC_INTERVAL = 600;
 const MANUAL_INTERVAL = 60;
 const RESUME_WINDOW = 1800;
+
+function httpsTransport(): string {
+    if(function_exists('curl_init') && function_exists('curl_exec'))return 'curl';
+    if(filter_var(ini_get('allow_url_fopen'),FILTER_VALIDATE_BOOLEAN) && in_array('https',stream_get_wrappers(),true))return 'streams';
+    return 'none';
+}
 
 function pendingSync(): array {
     $record = json_decode((string)@file_get_contents(CHECKPOINT),true);
@@ -31,14 +38,18 @@ function syncStatus(array $stats): array {
     $cronOnly=getenv('PP_CRON_ONLY')==='1';
     return [
         'source'=>'ProxyBolt',
+        'version'=>18,
+        'catalog'=>$stats['origin']??'empty',
+        'writable'=>is_writable(dirname(FILE_POOL)),
+        'https'=>httpsTransport(),
         'web_enabled'=>!$cronOnly,
         'interval'=>SYNC_INTERVAL,
         'retry_after'=>$retry,
         'received'=>count($progress['items']??[]),
         'in_progress'=>!empty($progress),
-        'next_in'=>max($retry,$progress ? 0 : SYNC_INTERVAL-$age),
-        'manual_in'=>max($retry,$progress ? 0 : MANUAL_INTERVAL-$age),
-        'stale'=>!$stamp || $age>=SYNC_INTERVAL*2
+        'next_in'=>max($retry,($progress || ($stats['origin']??'')==='starter') ? 0 : SYNC_INTERVAL-$age),
+        'manual_in'=>max($retry,($progress || ($stats['origin']??'')==='starter') ? 0 : MANUAL_INTERVAL-$age),
+        'stale'=>($stats['origin']??'')==='starter' || !$stamp || $age>=SYNC_INTERVAL*2
     ];
 }
 
@@ -93,12 +104,22 @@ function visibleCatalog(): array {
             if($result[0]) return $result;
         } catch(Throwable $e){ error_log('Catalog read failed: '.$e->getMessage()); }
     }
+    // The distributed public snapshot never overwrites a working local catalog.
+    if(is_file(STARTER)){
+        try {
+            $result=catalog(STARTER);
+            if($result[0]){
+                $result[1]['origin']='starter';
+                return $result;
+            }
+        } catch(Throwable $e){ error_log('Starter catalog unavailable'); }
+    }
     $progress=pendingSync();
     return indexCatalog(array_values($progress['items']??[]),0);
 }
 
-function catalog(): array {
-    $handle = @fopen(FILE_POOL, 'rb');
+function catalog(string $path=FILE_POOL): array {
+    $handle = @fopen($path, 'rb');
     if (!$handle) throw new RuntimeException('Missing catalog');
     $time = fstat($handle)['mtime'];
     $rows = json_decode(stream_get_contents($handle),true,20,JSON_THROW_ON_ERROR);
@@ -109,6 +130,7 @@ function catalog(): array {
 
 function indexCatalog(array $rows, int $time): array {
     if (isset($rows[0]['synced_at']) && is_int($rows[0]['synced_at'])) $time=$rows[0]['synced_at'];
+    if($time>time()+300)$time=0;
     $index = [];
     $stats = ['last_update'=>$time,'android'=>0,'ios'=>0,'desktop'=>0,'best'=>null];
     $countries = [];
@@ -130,6 +152,7 @@ function indexCatalog(array $rows, int $time): array {
         }
         $index[$row['id']]=$row;
     }
+    $stats['origin']=!$index?'empty':(!$time?'partial':(($rows[0]['via']??'')==='github'?'github':'direct'));
     $stats['count']=count($index);
     $stats['avg_ir']=$samples ? round($sum/$samples) : null;
     $stats['countries']=count($countries);

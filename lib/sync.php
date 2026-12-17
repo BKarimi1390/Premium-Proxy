@@ -8,13 +8,35 @@ class SourceLimited extends RuntimeException {}
 class TemporaryFailure extends RuntimeException {}
 
 function fetchPage(int $offset): array {
-    $curl=curl_init(SOURCE.'?platform=all&offset='.$offset.'&locale=en');
+    $url=SOURCE.'?platform=all&offset='.$offset.'&locale=en';
+    if(httpsTransport()==='none')throw new TemporaryFailure('HTTPS disabled');
+    if(httpsTransport()==='streams'){
+        $context=stream_context_create(['http'=>[
+            'timeout'=>10,'follow_location'=>0,'ignore_errors'=>true,
+            'header'=>"Accept: application/json\r\nUser-Agent: PremiumProxies/18.0\r\nConnection: close"
+        ],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
+        $data=@file_get_contents($url,false,$context,0,1500001);
+        $headers=$http_response_header??[];
+        if(str_contains($headers[0]??'',' 429 ')){
+            $delay=300;
+            foreach($headers as $header)if(stripos($header,'Retry-After:')===0){
+                $value=trim(substr($header,12));
+                $delay=max($delay,is_numeric($value)?(int)$value:strtotime($value)-time());
+            }
+            file_put_contents(COOLDOWN,(string)(time()+$delay));
+            throw new SourceLimited('Source rate limit');
+        }
+        if(!str_contains($headers[0]??'',' 200 ') || !$data || strlen($data)>1500000)
+            throw new TemporaryFailure('Source unavailable over HTTPS');
+        return json_decode($data,true,16,JSON_THROW_ON_ERROR);
+    }
+    $curl=curl_init($url);
     $buffer='';
     $delay=300;
     curl_setopt_array($curl,[
         CURLOPT_HTTPHEADER=>['Accept: application/json'],
-        CURLOPT_USERAGENT=>'PremiumProxies/14.0',
-        CURLOPT_CONNECTTIMEOUT=>5, CURLOPT_TIMEOUT=>12,
+        CURLOPT_USERAGENT=>'PremiumProxies/18.0',
+        CURLOPT_CONNECTTIMEOUT=>4, CURLOPT_TIMEOUT=>10,
         CURLOPT_HEADERFUNCTION=>static function($ch,$line)use(&$delay){
             if (stripos($line,'Retry-After:')===0) {
                 $value=trim(substr($line,12));
@@ -116,11 +138,15 @@ function isFresh(int $last, string $mode, int $now): bool {
 }
 
 function syncNow(string $mode='auto'): string {
-    $fp=fopen(__DIR__.'/../data/sync.lock','c+');
+    $fp=@fopen(__DIR__.'/../data/sync.lock','c+');
     if(!$fp) throw new RuntimeException('Data directory must be writable');
     try{
         if(!flock($fp,LOCK_EX|LOCK_NB)) return 'busy';
-        if(waitForRetry()) return 'limited';
+        if(waitForRetry())return httpsTransport()==='none'?'disabled':'limited';
+        if(httpsTransport()==='none'){
+            file_put_contents(COOLDOWN,(string)(time()+300));
+            return 'disabled';
+        }
         $progress=pendingSync();
         try { [$previous,$stats]=catalog(); } catch(Throwable) { $previous=$stats=[]; }
         if(!$progress && $previous && isFresh((int)$stats['last_update'],$mode,time())) return 'cached';

@@ -1,4 +1,9 @@
 <?php
+if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
+    if(isset($_GET['delivery']))require __DIR__.'/lib/delivery.php';
+    else require __DIR__.'/lib/refresh.php';
+    exit;
+}
 require __DIR__.'/lib/view.php';
 header('Content-Type: application/json; charset=utf-8');
 if (isset($_GET['stats'])) {

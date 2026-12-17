@@ -75,3 +75,13 @@ $_GET=['country'=>'unknown','ids'=>'3,4'];
 $result=selection($pool,$names);
 verify($result['total']===1 && $result['page'][0]['id']===4 && array_sum($result['regionCounts'])===2,'Saved and unknown filters');
 verify(str_contains(file_get_contents(__DIR__.'/../assets/flags/ir.svg'),'lion_and_sun'),'Local Iranian flag');
+
+$bootstrap=syncStatus(['origin'=>'starter','last_update'=>time()]);
+verify($bootstrap['version']===18 && $bootstrap['stale'] && $bootstrap['catalog']==='starter','Offline list never reported as a successful sync');
+verify(in_array($bootstrap['https'],['curl','streams','none'],true),'Detect available HTTPS transports');
+[, $remote]=indexCatalog([['synced_at'=>time(),'via'=>'github']+$example],0);
+verify($remote['origin']==='github' && !syncStatus($remote)['stale'],'Recognize a recent signed catalog');
+if(is_file(STARTER)){
+    [$initial,$state]=catalog(STARTER);
+    verify(count($initial)>0 && $state['last_update']>0,'Installed snapshot is readable');
+}
